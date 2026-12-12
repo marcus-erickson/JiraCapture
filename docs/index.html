@@ -25,6 +25,9 @@ nav { justify-content:flex-start }
 .download:hover { transform:translateY(-2px); background:#103ba8 }
 .download:active { transform:translateY(1px) }
 small { display:block; color:#536782; margin-top:14px }
+summary { cursor:pointer; font-weight:650; color:#174dcc }
+ol { padding-left:1.3em; color:#425873 }
+li { margin-bottom:8px }
 figure { margin:0; padding:7%; border-radius:22px; background-color:#c3dcff; background-image:radial-gradient(#94b7ed 1px,transparent 1px); background-size:17px 17px }
 img { display:block; width:100%; border-radius:12px; box-shadow:0 14px 36px #153a7e35 }
 footer { border-top:1px solid #ced9e8; padding:20px 0; font-size:14px; color:#475b73 }
@@ -57,6 +60,14 @@ footer { border-top:1px solid #ced9e8; padding:20px 0; font-size:14px; color:#47
     </nav>
     <small>v0.2.0 preview · Windows 11 x64 · 4 MB ZIP · Unsigned</small>
     <p>Extract the ZIP and run <strong>JiraQuickCapture.exe</strong>. Connect your project in <a href="https://github.com/marcus-erickson/JiraCapture#connect-jira-cloud">Settings</a>, then click the tray icon or press <strong>Ctrl+Shift+J</strong> to capture a ticket.</p>
+    <details>
+      <summary>How do I connect Jira for the first time?</summary>
+      <ol>
+        <li>Open <strong>Settings</strong> and enter your Jira Cloud site and Atlassian email.</li>
+        <li>In your <a href="https://id.atlassian.com/manage-profile/security/api-tokens">Atlassian account</a>, choose <strong>Create API token</strong> without scopes. Copy it into the app’s API token field.</li>
+        <li>Enter the letters before the dash in a ticket number as the project key. For example, use <strong>DEMO</strong> for DEMO-12. Check that the issue types match your project, then click <strong>Save</strong> in Settings.</li>
+      </ol>
+    </details>
   </section>
   <figure data-enter>
     <img src="preview.png" width="490" height="600" style="height:auto" alt="Jira Quick Capture form showing an example high-priority bug about a missing CSV row, with Capture area, Save and Save and Go controls.">
