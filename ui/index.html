@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<header><strong>Quick Capture</strong><div><button id="about">About</button> <button id="settings">Settings</button></div></header>
+<main>
+<nav><button id="bug" aria-pressed="true">Bug</button><button id="feature" aria-pressed="false">Feature request</button></nav>
+<div class="details">
+  <label>Title<input id="title" maxlength="255" placeholder="First line of note"></label>
+  <label>Priority<select id="priority"><option value="">Jira default</option></select></label>
+</div>
+<input id="customPriority" hidden aria-label="Custom priority" placeholder="Enter Jira priority name">
+<textarea autofocus id="note" placeholder="What happened?" aria-label="Ticket note"></textarea>
+<section id="images"></section>
+<div><button id="capture">＋ Capture area</button> <small id="hint">or paste a screenshot</small></div>
+<footer class="actions"><h2 id="historyTitle">RECENTLY CREATED</h2><button id="send">Save</button><button class="primary" id="go">Save and Go ↗</button></footer>
+<div role="status" id="message"></div>
+<section id="recent" aria-labelledby="historyTitle"></section>
+</main>
+<dialog><form>
+<strong>Jira Cloud settings</strong>
+<label>Site<input id="site" required placeholder="your-team.atlassian.net"></label>
+<label>Email<input id="email" type="email" required></label>
+<label>Atlassian API token (unscoped)<input id="token" type="password" autocomplete="off" placeholder="Leave blank to keep saved token"></label>
+<label>Project key<input id="code" required placeholder="ABC"></label>
+<div class="row"><label>Bug type<input required id="bugType" value="Bug"></label><label>Feature type<input required id="featureType" value="Story"></label></div>
+<label>Chrome profile for Jira links<select id="chromeProfile"><option value="">System default browser</option></select></label>
+<small id="error">Use the issue type names from your project.</small>
+<footer><button type="button" id="cancel">Cancel</button><button class="primary">Save</button></footer>
+</form></dialog>
+<dialog id="preview" aria-label="Screenshot preview">
+  <header>
+    <button id="arrow" aria-pressed="true">↗ Arrow</button>
+    <button id="box" aria-pressed="false">□ Box</button>
+    <button id="line" aria-pressed="false">╱ Line</button>
+    <button id="text" aria-pressed="false">T Text</button>
+    <button id="crop" aria-pressed="false">Crop</button>
+  </header>
+  <header>
+    <button id="undo">Undo</button>
+    <button id="revert">Revert to original</button>
+    <button id="zoom">Actual size</button>
+  </header>
+  <small id="toolHint" hidden></small>
+  <div id="viewport"><canvas id="drawing" aria-label="Drag to mark up screenshot"></canvas></div>
+  <footer><button id="closePreview">Cancel</button><button class="primary" id="done">Done</button></footer>
+</dialog>
+<dialog id="labelDialog">
+  <form method="dialog">
+    <label>Text label<input id="labelText" required maxlength="120" autofocus></label>
+    <footer><button type="button" id="cancelLabel">Cancel</button><button class="primary">Choose position</button></footer>
+  </form>
+</dialog>
+<dialog id="info" aria-label="About Jira Quick Capture">
+  <header><strong>Jira Quick Capture</strong><button id="dismiss">Close</button></header>
+  <p id="version"></p>
+  <p>Provided as is, without warranty or guaranteed support.</p>
+  <button id="repo">GitHub repository ↗</button>
+  <details><summary>MIT License</summary><pre id="license"></pre></details>
+  <details><summary>Third-party notices</summary><pre id="notices"></pre></details>
+</dialog>
+<script src="app.js"></script><script src="editor.js"></script></html>

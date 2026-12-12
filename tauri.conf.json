@@ -1,0 +1,7 @@
+{
+ "productName":"Jira Quick Capture","identifier":"app.jiraquickcapture.desktop",
+ "build":{"frontendDist":"ui"},
+ "app":{"withGlobalTauri":true,"windows":[{"title":"Jira Quick Capture","width":490,"height":680,"minWidth":420,"minHeight":490}],"security":{"csp":"default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:"}},
+ "bundle":{"icon":["icons/icon.ico","icons/icon.png"]}
+}
+

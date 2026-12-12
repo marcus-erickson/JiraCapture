@@ -1,0 +1,506 @@
+#![windows_subsystem = "windows"]
+use base64::{engine::general_purpose::STANDARD, Engine};
+use serde_json::{json, Value};
+use tauri::{
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    Manager,
+};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+type ResultText<T> = Result<T, String>;
+fn error(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+#[derive(serde::Deserialize)]
+struct Settings {
+    #[serde(rename = "chromeProfile")]
+    chrome_profile: Option<String>,
+    site: String,
+    email: String,
+    project: String,
+    kind: String,
+}
+impl Settings {
+    fn host(&self) -> ResultText<String> {
+        if self.site.is_empty()
+            || self.site.len() > 63
+            || self.site.starts_with('-')
+            || self.site.ends_with('-')
+            || !self
+                .site
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+        {
+            return Err("Enter the site name before .atlassian.net".into());
+        }
+        Ok(format!("https://{}.atlassian.net", self.site))
+    }
+    fn credential(&self) -> ResultText<keyring::Entry> {
+        keyring::Entry::new(
+            "Jira Quick Capture",
+            &format!("{}:{}", self.host()?, self.email),
+        )
+        .map_err(error)
+    }
+}
+#[tauri::command]
+fn save_token(settings: Settings, token: String) -> ResultText<()> {
+    settings.credential()?.set_password(&token).map_err(error)
+}
+
+#[tauri::command]
+async fn priorities(settings: Settings) -> ResultText<Vec<String>> {
+    let host = settings.host()?;
+    let token = settings.credential()?.get_password().map_err(error)?;
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(error)?;
+    let get = |path: &str| {
+        client
+            .get(format!("{host}/rest/api/3/{path}"))
+            .basic_auth(&settings.email, Some(&token))
+    };
+    if !settings
+        .project
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    {
+        return Err("Invalid project key".into());
+    }
+    let project = get(&format!("project/{}", settings.project))
+        .send()
+        .await
+        .map_err(error)?
+        .error_for_status()
+        .map_err(error)?
+        .json::<Value>()
+        .await
+        .map_err(error)?;
+    let id = project["id"].as_str().ok_or("Missing project ID")?;
+    let mut names = Vec::new();
+    let mut start = 0;
+    loop {
+        let page = get("priority/search")
+            .query(&[("projectId", id), ("startAt", &start.to_string())])
+            .send()
+            .await
+            .map_err(error)?
+            .error_for_status()
+            .map_err(error)?
+            .json::<Value>()
+            .await
+            .map_err(error)?;
+        let values = page["values"].as_array().ok_or("Missing priorities")?;
+        names.extend(
+            values
+                .iter()
+                .filter_map(|v| v["name"].as_str().map(String::from)),
+        );
+        start += values.len();
+        if values.is_empty() || page["isLast"] != false {
+            break;
+        }
+    }
+    Ok(names)
+}
+
+#[tauri::command]
+async fn recent(settings: Settings) -> ResultText<Value> {
+    let host = settings.host()?;
+    let project = &settings.project;
+    if project.is_empty()
+        || !project
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    {
+        return Err("Invalid project key".into());
+    }
+    let token = settings.credential()?.get_password().map_err(error)?;
+    let response = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(15))
+        .build().map_err(error)?
+        .post(format!("{host}/rest/api/3/search/jql"))
+        .basic_auth(&settings.email, Some(&token))
+        .json(&json!({
+            "jql": format!(r#"project = "{project}" AND creator = currentUser() ORDER BY created DESC"#),
+            "fields": ["summary"],
+            "maxResults": 5
+        }))
+        .send().await.map_err(error)?
+        .error_for_status().map_err(error)?
+        .json::<Value>().await.map_err(error)?;
+    Ok(response["issues"].clone())
+}
+
+#[tauri::command]
+async fn submit(
+    settings: Settings,
+    note: String,
+    title: Option<String>,
+    priority: Option<String>,
+    key: Option<String>,
+    image: Option<String>,
+) -> ResultText<String> {
+    let host = settings.host()?;
+    let password = settings
+        .credential()?
+        .get_password()
+        .map_err(|_| "Save a Jira API token in Settings first.")?;
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(40))
+        .build()
+        .map_err(error)?;
+    let request = |path: String| {
+        client
+            .post(format!("{host}/rest/api/3/{path}"))
+            .basic_auth(&settings.email, Some(&password))
+    };
+    let response = if let Some(issue) = &key {
+        if !issue
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        {
+            return Err("Invalid issue key".into());
+        }
+        let data = STANDARD
+            .decode(image.ok_or("Missing screenshot")?)
+            .map_err(error)?;
+        let file = reqwest::multipart::Part::bytes(data)
+            .file_name("capture.png")
+            .mime_str("image/png")
+            .map_err(error)?;
+        request(format!("issue/{issue}/attachments"))
+            .header("X-Atlassian-Token", "no-check")
+            .multipart(reqwest::multipart::Form::new().part("file", file))
+    } else {
+        let fallback = note
+            .trim()
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .chars()
+            .take(125)
+            .collect::<String>();
+        let summary = title.filter(|s| !s.trim().is_empty()).unwrap_or(fallback);
+        if summary.is_empty() {
+            return Err("Enter a title or note".into());
+        }
+        let lines: Vec<_> = note
+            .lines()
+            .map(|line| {
+                let content = if line.is_empty() {
+                    json!([])
+                } else {
+                    json!([{"type":"text","text":line}])
+                };
+                json!({"type":"paragraph","content":content})
+            })
+            .collect();
+        let mut fields = json!({
+            "project":{"key":settings.project},
+            "issuetype":{"name":settings.kind},
+            "summary":summary
+        });
+        if !lines.is_empty() {
+            fields["description"] = json!({"type":"doc","version":1,"content":lines});
+        }
+        if let Some(name) = priority.filter(|s| !s.trim().is_empty()) {
+            fields["priority"] = json!({"name":name});
+        }
+        request("issue".into()).json(&json!({"fields":fields}))
+    }
+    .send()
+    .await
+    .map_err(|_| "Connection interrupted. Check Jira before retrying.")?;
+    let status = response.status();
+    let body = response.json::<Value>().await.unwrap_or(Value::Null);
+    if !status.is_success() {
+        let hint = match status.as_u16() {
+            401 => "Check your Jira email and API token.",
+            403 => "Check project and attachment permissions.",
+            400 | 404 => "Check the site, project, issue type, priority and required fields.",
+            413 => "The screenshot exceeds the upload limit.",
+            429 => "Wait before retrying.",
+            _ => "Check Jira before retrying.",
+        };
+        return Err(format!("Jira {status} · {hint}"));
+    }
+    if let Some(issue) = key {
+        return Ok(issue);
+    }
+    body["key"]
+        .as_str()
+        .map(String::from)
+        .ok_or("Check Jira before retrying. No issue key returned.".into())
+}
+
+#[tauri::command]
+fn copy_url(settings: Settings, key: String) -> ResultText<()> {
+    let url = format!("{}/browse/{}", settings.host()?, key);
+    arboard::Clipboard::new()
+        .and_then(|mut clipboard| clipboard.set_text(url))
+        .map_err(error)
+}
+
+#[tauri::command]
+fn chrome_profiles() -> ResultText<Vec<(String, String)>> {
+    #[cfg(windows)]
+    let (base, suffix) = ("LOCALAPPDATA", "Google/Chrome/User Data");
+    #[cfg(target_os = "macos")]
+    let (base, suffix) = ("HOME", "Library/Application Support/Google/Chrome");
+    let root = std::path::PathBuf::from(std::env::var_os(base).ok_or("Chrome data unavailable")?)
+        .join(suffix);
+    let state =
+        std::fs::read(root.join("Local State")).map_err(|_| "Couldn’t read Chrome profiles.")?;
+    let data: Value = serde_json::from_slice(&state).map_err(error)?;
+    let profiles = data["profile"]["info_cache"]
+        .as_object()
+        .ok_or("No Chrome profiles found.")?;
+    let mut choices = Vec::new();
+    for (dir, info) in profiles {
+        let standard = dir == "Default"
+            || dir
+                .strip_prefix("Profile ")
+                .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
+        if !standard || !root.join(dir).is_dir() {
+            continue;
+        }
+        let name = info["name"].as_str().unwrap_or(dir);
+        let account = info["user_name"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .unwrap_or(dir);
+        choices.push((dir.clone(), format!("{name} ({account})")));
+    }
+    Ok(choices)
+}
+
+#[tauri::command]
+fn visit(settings: Settings, key: String) -> ResultText<()> {
+    let url = format!("{}/browse/{}", settings.host()?, key);
+    let Some(profile) = settings.chrome_profile.filter(|p| !p.is_empty()) else {
+        return open::that(url).map_err(error);
+    };
+    if !chrome_profiles()?.iter().any(|(dir, _)| dir == &profile) {
+        return Err("Chrome profile missing. Choose another profile in Settings.".into());
+    }
+    #[cfg(windows)]
+    let paths = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"]
+        .into_iter()
+        .filter_map(std::env::var_os)
+        .map(|base| std::path::PathBuf::from(base).join("Google/Chrome/Application/chrome.exe"));
+    #[cfg(target_os = "macos")]
+    let paths = std::iter::once(std::path::PathBuf::from("/Applications"))
+        .chain(
+            std::env::var_os("HOME")
+                .map(|home| std::path::PathBuf::from(home).join("Applications")),
+        )
+        .map(|base| base.join("Google Chrome.app/Contents/MacOS/Google Chrome"));
+    let chrome = paths
+        .into_iter()
+        .find(|path| path.is_file())
+        .ok_or("Chrome not found. Check Settings.")?;
+    std::process::Command::new(chrome)
+        .arg(format!("--profile-directory={profile}"))
+        .arg(url)
+        .spawn()
+        .map(|_| ())
+        .map_err(error)
+}
+
+#[cfg(windows)]
+fn snip() -> ResultText<String> {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetClipboardSequenceNumber() -> u32;
+    }
+    let sequence = unsafe { GetClipboardSequenceNumber() };
+    open::that("ms-screenclip:").map_err(error)?;
+    for _ in 0..300 {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        if unsafe { GetClipboardSequenceNumber() } != sequence {
+            if let Ok(img) = arboard::Clipboard::new().and_then(|mut c| c.get_image()) {
+                let mut bytes = Vec::new();
+                let mut encoder =
+                    png::Encoder::new(&mut bytes, img.width as u32, img.height as u32);
+                encoder.set_color(png::ColorType::Rgba);
+                encoder
+                    .write_header()
+                    .map_err(error)?
+                    .write_image_data(&img.bytes)
+                    .map_err(error)?;
+                return Ok(STANDARD.encode(bytes));
+            }
+        }
+    }
+    Err("Capture timed out. You can also paste a snip.".into())
+}
+#[cfg(target_os = "macos")]
+fn snip() -> ResultText<String> {
+    let file = std::env::temp_dir().join(format!(
+        "jira-{}-{}.png",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(error)?
+            .as_nanos()
+    ));
+    std::process::Command::new("/usr/sbin/screencapture")
+        .args(["-i", "-x", "-t", "png"])
+        .arg(&file)
+        .status()
+        .map_err(error)?;
+    let image = std::fs::read(&file);
+    let _ = std::fs::remove_file(file);
+    Ok(STANDARD
+        .encode(image.map_err(|_| "Capture cancelled or screen recording permission needed.")?))
+}
+fn show(window: &tauri::WebviewWindow) {
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+#[tauri::command]
+async fn capture(window: tauri::WebviewWindow) -> ResultText<String> {
+    window.hide().map_err(error)?;
+    let result = tauri::async_runtime::spawn_blocking(snip).await;
+    show(&window);
+    result.map_err(error)?
+}
+#[tauri::command]
+fn about() -> Value {
+    json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "repository": env!("CARGO_PKG_REPOSITORY"),
+        "license": include_str!("../LICENSE"),
+        "notices": include_str!("../THIRD_PARTY_NOTICES.md")
+    })
+}
+
+#[tauri::command]
+fn open_repository() -> ResultText<()> {
+    let url = env!("CARGO_PKG_REPOSITORY");
+    if !url.starts_with("https://github.com/") {
+        return Err("Invalid GitHub repository URL.".into());
+    }
+    open::that(url).map_err(error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn credentials_are_scoped_to_a_single_cloud_site() {
+        let mut settings: Settings = serde_json::from_value(json!({
+            "site":"example", "email":"", "project":"TEST", "kind":"Bug"
+        }))
+        .unwrap();
+        assert_eq!(settings.host().unwrap(), "https://example.atlassian.net");
+        for invalid in [
+            "",
+            "-bad",
+            "bad-",
+            "host.example",
+            "name@host",
+            "host/path",
+            "host:443",
+        ] {
+            settings.site = invalid.into();
+            assert!(settings.host().is_err());
+        }
+    }
+
+    #[test]
+    fn offline_about_includes_distribution_notices() {
+        let info = about();
+        assert_eq!(info["version"], env!("CARGO_PKG_VERSION"));
+        assert!(info["license"].as_str().unwrap().contains("MIT License"));
+        assert!(info["notices"]
+            .as_str()
+            .unwrap()
+            .contains("Microsoft WebView2 SDK"));
+    }
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                show(&window);
+            }
+        }))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        show(&app.get_webview_window("main").unwrap())
+                    }
+                })
+                .build(),
+        )
+        .setup(|app| {
+            let quit = tauri::menu::MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let new =
+                tauri::menu::MenuItem::with_id(app, "new", "Quick capture", true, None::<&str>)?;
+            let menu = tauri::menu::Menu::with_items(app, &[&new, &quit])?;
+            TrayIconBuilder::new()
+                .tooltip("Jira Quick Capture")
+                .icon(app.default_window_icon().unwrap().clone())
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "quit" => app.exit(0),
+                    "new" => show(&app.get_webview_window("main").unwrap()),
+                    _ => (),
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if matches!(
+                        event,
+                        TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            ..
+                        }
+                    ) {
+                        show(&tray.app_handle().get_webview_window("main").unwrap())
+                    }
+                })
+                .build(app)?;
+            if app
+                .global_shortcut()
+                .register("CommandOrControl+Shift+J")
+                .is_err()
+            {
+                app.get_webview_window("main")
+                    .unwrap()
+                    .set_title("Shortcut unavailable · Use tray icon")?;
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            about,
+            open_repository,
+            capture,
+            save_token,
+            submit,
+            visit,
+            copy_url,
+            recent,
+            priorities,
+            chrome_profiles
+        ])
+        .run(tauri::generate_context!())
+        .expect("Unable to start Quick Capture");
+}
