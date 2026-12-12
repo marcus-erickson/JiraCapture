@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.3.0 — Windows recording preview
+
+Record part of a display, optionally narrate with the system microphone, pause and resume from the floating toolbar, then preview and attach the MP4 alongside screenshots. Choose the default recording limit in Settings.
+
+Screenshots and video share an area selector on Windows. Press Esc to cancel, even while dragging. Shift-click Capture area for Windows Snipping Tool. Video thumbnails have a play icon. Clear discards the draft and its attachments, and a wait cursor shows when a save is in progress.
+
 ## 0.2.0 — Windows x64 preview
 
 First public preview. Create Jira Cloud bugs and feature requests from the tray, annotate and crop screenshots, choose a priority, retry uploads and reopen recent tickets in a selected Chrome profile. About includes offline license and dependency notices.

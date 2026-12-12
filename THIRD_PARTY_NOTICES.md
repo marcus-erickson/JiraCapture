@@ -2,7 +2,7 @@
 
 Windows x64 dependency inventory, including build tools. The application license applies to its own code. Each dependency retains its license. For dual licensing, MIT is preferred where available. Unmodified MPL-2.0 component source is available at the exact version links below via Download. The numbered texts include upstream notices and alternative terms.
 
-Cargo.lock SHA-256: 3460cc6d93be252848f8475d70c320d889a2f131d79f7496b62d28a74fff0059
+Cargo.lock SHA-256: 5efbad473000edcd5daeac79e45145d826a1bc06af4cc4d71baaa28a9cea5c61
 
 - [adler2 2.0.1](https://crates.io/crates/adler2/2.0.1) — 0BSD OR MIT OR Apache-2.0 — texts 1, 2, 3
 

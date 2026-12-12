@@ -11,9 +11,10 @@
 <input id="customPriority" hidden aria-label="Custom priority" placeholder="Enter Jira priority name">
 <textarea autofocus id="note" placeholder="What happened?" aria-label="Ticket note"></textarea>
 <section id="images"></section>
-<div><button id="capture">＋ Capture area</button> <small id="hint">or paste a screenshot</small></div>
-<footer class="actions"><h2 id="historyTitle">RECENTLY CREATED</h2><button id="send">Save</button><button class="primary" id="go">Save and Go ↗</button></footer>
+<div><button id="capture">＋ Capture area</button> <button id="recordVideo" hidden>● Record video</button> <small id="hint">or paste an image</small></div>
+<footer class="actions"><button id="clear">Clear</button><button id="send">Save</button><button class="primary" id="go">Save and Go ↗</button></footer>
 <div role="status" id="message"></div>
+<h2 id="historyTitle">RECENTLY CREATED</h2>
 <section id="recent" aria-labelledby="historyTitle"></section>
 </main>
 <dialog><form>
@@ -24,6 +25,10 @@
 <label>Project key<input id="code" required placeholder="ABC"></label>
 <div class="row"><label>Bug type<input required id="bugType" value="Bug"></label><label>Feature type<input required id="featureType" value="Story"></label></div>
 <label>Chrome profile for Jira links<select id="chromeProfile"><option value="">System default browser</option></select></label>
+<fieldset id="recordSettings" hidden><legend>Recording</legend>
+  <div class="row"><label>Microphone<select id="defaultMic"><option value="off">Off</option><option value="on">System default</option></select></label>
+  <label>Time limit<select id="defaultLimit"><option value="30">30 seconds</option><option value="60" selected>60 seconds</option><option value="120">2 minutes</option></select></label></div>
+</fieldset>
 <small id="error">Use the issue type names from your project.</small>
 <footer><button type="button" id="cancel">Cancel</button><button class="primary">Save</button></footer>
 </form></dialog>
@@ -58,4 +63,22 @@
   <details><summary>MIT License</summary><pre id="license"></pre></details>
   <details><summary>Third-party notices</summary><pre id="notices"></pre></details>
 </dialog>
-<script src="app.js"></script><script src="editor.js"></script></html>
+<div id="selection" tabindex="-1" hidden>
+  <canvas id="screen"></canvas><div id="areaBox"></div>
+  <span id="selectHelp" role="status">Select an area of the screen<small>Press Esc to cancel</small></span>
+</div>
+<div id="bar" hidden>
+  <span id="grip" title="Drag toolbar">⠿</span>
+  <button id="mic" aria-pressed="false">Mic off</button>
+  <select id="limit" aria-label="Recording limit"><option value="30">30 sec</option><option value="60">60 sec</option><option value="120">2 min</option></select>
+  <output id="clock" hidden></output>
+  <button id="start">● Record</button><button id="pause" hidden>Pause</button>
+  <button id="stop">Cancel</button>
+</div>
+<dialog id="playback">
+  <strong>Recording preview</strong>
+  <video id="movie" controls playsinline></video>
+  <footer><button id="discard">Discard</button><button id="attach" class="primary">Attach video</button></footer>
+</dialog>
+<script src="app.js"></script><script src="editor.js"></script>
+<script src="region.js"></script><script src="recording.js"></script></html>

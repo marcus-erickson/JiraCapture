@@ -1,4 +1,5 @@
 * {box-sizing:border-box}
+html[aria-busy="true"],html[aria-busy="true"] * {cursor:wait !important}
 body {margin:22px;background:#f5f7fb;color:#172b49;font:15px "Segoe UI",sans-serif}
 header,footer,.row {display:flex;align-items:center;justify-content:space-between;gap:10px}
 strong {font-size:21px;letter-spacing:-.6px}
@@ -19,7 +20,8 @@ small,#recent,[role=status] {font-size:13px;color:#536781;overflow-wrap:anywhere
 #message:empty {display:none}
 #historyTitle {margin:0;font-size:12px;letter-spacing:1px;color:#536781}
 .actions {flex-wrap:wrap;gap:6px}
-.actions h2 {margin-right:auto}
+#clear {margin-right:auto}
+#historyTitle {margin-bottom:-8px}
 .actions button {padding:10px 12px}
 #recent div {display:flex;align-items:center;border-top:1px solid #dee5ef}
 #recent button {display:flex;gap:10px;padding:8px 4px;background:transparent;border:0;text-align:left;font-weight:400}
@@ -51,6 +53,54 @@ form {margin:0;gap:10px}
 label {display:grid;gap:3px;font-size:13px;min-width:0}
 input {width:100%;font-size:14px}
 #hint {margin-left:6px}
+#recordSettings {border:1px solid #d4dce9;border-radius:8px}
+#recordSettings label {flex:1}
+body.recording {margin:0;overflow:hidden}
+body.recording > header,body.recording > main {display:none}
+#selection {position:fixed;inset:0;cursor:crosshair;touch-action:none;user-select:none}
+#screen {display:block;width:100%;height:100%}
+#areaBox {position:absolute;pointer-events:none;outline:3px solid #ff304d;box-shadow:0 0 0 200vw #08142677}
+#selection:focus {outline:none}
+#selectHelp small {display:block;margin-top:6px;font-size:16px;font-weight:400;color:#dbeafe}
+#selectHelp {
+  position:fixed;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  background:#10233bf5;
+  color:white;
+  padding:16px 26px;
+  border:1px solid #ffffff80;
+  border-radius:12px;
+  box-shadow:0 4px 22px #0004;
+  font-size:clamp(18px,2vw,26px);
+  font-weight:600;
+  text-align:center;
+  pointer-events:none;
+}
+#bar:not([hidden]) {display:flex;align-items:center;gap:7px;background:#172b49;color:white;padding:8px;height:100vh;justify-content:center}
+#bar button,#limit {padding:9px;color:#172b49;white-space:nowrap;width:auto}
+#bar #start,#bar #stop.live {background:#c92b42;color:white;border-color:#c92b42}
+#grip {font-size:26px;cursor:move;user-select:none;padding:4px}
+#clock {font-variant-numeric:tabular-nums;white-space:nowrap}
+#movie {display:block;width:100%;max-height:65vh;background:#111;margin:14px 0}
+#images video {height:76px;width:112px;object-fit:contain;vertical-align:middle;background:#172b49}
+#images .video-thumbnail {position:relative;cursor:pointer}
+.video-thumbnail::after {
+  content:"▶";
+  position:absolute;
+  inset:0;
+  margin:auto;
+  width:26px;
+  height:28px;
+  padding-left:2px;
+  border:1px solid white;
+  border-radius:50%;
+  background:rgba(10,22,41,.82);
+  color:white;
+  font:14px/28px "Segoe UI Symbol",sans-serif;
+  pointer-events:none;
+}
 #info summary {cursor:pointer;margin-top:16px;color:#184bc0}
 #info pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto;font:13px/1.5 monospace}
 

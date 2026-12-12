@@ -20,9 +20,22 @@ $("repo").onclick = () => invoke("open_repository");
 $("dismiss").onclick = () => $("info").close();
 dialog.addEventListener("close", () => { $("token").value = ""; });
 function clearDraft() {
+  for (const file of images) {
+    if (file.video) URL.revokeObjectURL(file.url);
+  }
+  images.length = 0;
   for (const id of ["title","priority","customPriority","note"]) $(id).value = "";
   $("customPriority").hidden = true;
+  $("labelText").value = "";
 }
+$("clear").onclick = () => {
+  if (busy) return;
+  $("message").textContent = pending ? pending + " is saved. Pending uploads discarded." : "";
+  pending = null;
+  clearDraft();
+  refresh();
+  $("note").focus();
+};
 const priorityMenu = $("priority");
 priorityMenu.onchange = () => {
   $("customPriority").hidden = priorityMenu.value !== "__custom";
@@ -97,28 +110,33 @@ async function loadRecent() {
   }
 }
 function refresh() {
+  $("clear").disabled = busy;
+  $("clear").textContent = pending ? "Discard uploads" : "Clear";
   $("send").textContent = busy ? "Working…" : pending ? "Retry upload" : "Save";
   $("go").textContent = pending ? "Retry and Go ↗" : "Save and Go ↗";
   $("go").disabled = busy;
-  for (const id of ["title","priority","customPriority","note","capture","bug","feature","settings"]) {
+  for (const id of ["title","priority","customPriority","note","capture","recordVideo","bug","feature","settings"]) {
     $(id).disabled = busy || !!pending;
   }
   $("send").disabled = busy;
   $("images").replaceChildren(...images.map((attachment,index)=>{
     const item = document.createElement("div");
     const thumbnail = document.createElement("button");
-    const img = new Image();
-    img.src = "data:image/png;base64," + attachment.png;
-    img.alt = "Preview screenshot " + (index + 1);
+    const img = attachment.video ? document.createElement("video") : new Image();
+    img.src = attachment.video ? attachment.url : "data:image/png;base64," + attachment.png;
+    const kind = attachment.video ? "video" : "screenshot";
+    thumbnail.setAttribute("aria-label", "Preview " + kind + " " + (index + 1));
+    if (attachment.video) thumbnail.className = "video-thumbnail";
     thumbnail.append(img);
     thumbnail.disabled = busy;
-    thumbnail.onclick = () => editScreenshot(attachment);
+    thumbnail.onclick = () => attachment.video ? previewVideo(attachment) : editScreenshot(attachment);
     const button = document.createElement("button");
     button.textContent = "×";
-    button.title = "Remove screenshot " + (index + 1);
+    button.title = "Remove attachment " + (index + 1);
     button.setAttribute("aria-label", button.title);
     button.disabled = busy;
     button.onclick = ()=>{
+      if (attachment.video) URL.revokeObjectURL(attachment.url);
       images.splice(index,1);
       if (!images.length && pending) {
         pending = null;
@@ -132,6 +150,8 @@ function refresh() {
   }));
 }
 async function settings() {
+  $("defaultMic").value = config?.defaultMic || "off";
+  $("defaultLimit").value = config?.defaultLimit || "60";
   if (config) for (const field of fields) $(field).value = config[field];
   $("token").value = "";
   const menu = $("chromeProfile");
@@ -163,6 +183,8 @@ document.querySelector("form").onsubmit = async event=>{
   event.preventDefault();
   const next = Object.fromEntries(fields.map(id=>[id,$(id).value.trim()]));
   next.chromeProfile = $("chromeProfile").value;
+  next.defaultMic = $("defaultMic").value;
+  next.defaultLimit = $("defaultLimit").value;
   next.site = next.site.toLowerCase().replace(/^https:\/\//,"").replace(/\.atlassian\.net\/?$/,"");
   next.code = next.code.toUpperCase();
   const token = $("token").value.trim();
@@ -195,7 +217,6 @@ async function addImage(getImage) {
   } catch(e) { $("message").textContent = String(e); }
   finally { busy=false; refresh(); $("note").focus(); }
 }
-$("capture").onclick = ()=>addImage(()=>invoke("capture"));
 document.addEventListener("paste",event=>{
   const file = [...event.clipboardData.files].find(f=>f.type.startsWith("image/"));
   if (!file || busy || pending || document.querySelector("dialog[open]")) return;
@@ -221,9 +242,10 @@ async function saveTicket(openTicket) {
   if (!note && !title) return $("note").focus();
   const settings = {...config,project:config.code,kind:config[type+"Type"]};
   busy = true;
-  $("message").textContent = "";
-  refresh();
+  document.documentElement.setAttribute("aria-busy", "true");
   try {
+    $("message").textContent = "";
+    refresh();
     if (!pending) {
       pending = await invoke("submit",{settings,note,title,priority,key:null,image:null});
       const summary = title || Array.from(note.split(/\r?\n/)[0]).slice(0,125).join("");
@@ -232,7 +254,10 @@ async function saveTicket(openTicket) {
       showRecent(settings);
     }
     while (images.length) {
-      await invoke("submit",{settings,note,key:pending,image:images[0].png});
+      const file = images[0];
+      const image = file.video ? await readVideo(file.video) : file.png;
+      await invoke("submit",{settings,note,key:pending,image,video:!!file.video});
+      if (file.video) URL.revokeObjectURL(file.url);
       images.shift();
     }
     const key = pending;
@@ -249,6 +274,7 @@ async function saveTicket(openTicket) {
   } catch(e) {
     $("message").textContent = (pending ? "Ticket created. Upload failed. " : "") + String(e);
   } finally {
+    document.documentElement.removeAttribute("aria-busy");
     busy = false;
     refresh();
     $("note").focus();

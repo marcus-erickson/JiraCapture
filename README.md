@@ -75,10 +75,10 @@ The script runs Rust tests, builds the executable and writes a ZIP and SHA-256 f
 Build on the Mac you plan to use. This path is experimental and has not been verified on macOS. The Windows ZIP cannot run directly on a Mac.
 
 1. In Terminal run `xcode-select --install` and finish the installer if prompted. Follow the [Tauri macOS prerequisites](https://v2.tauri.app/start/prerequisites/) to install stable Rust with rustup. Reopen Terminal and check `cargo --version`.
-2. Build the preview with the [Tauri 2 CLI](https://v2.tauri.app/reference/cli/). Omit `--branch v0.2.0` for the current public branch.
+2. Build the latest source from `main` with the [Tauri 2 CLI](https://v2.tauri.app/reference/cli/). For the older preview source, add `--branch v0.2.0` after `git clone`.
 
 ```sh
-git clone --branch v0.2.0 https://github.com/marcus-erickson/JiraCapture.git
+git clone https://github.com/marcus-erickson/JiraCapture.git
 cd JiraCapture
 cargo install tauri-cli --version '^2' --locked
 cargo test --locked

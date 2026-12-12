@@ -1,4 +1,6 @@
 #![windows_subsystem = "windows"]
+#[cfg(windows)]
+mod recording;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
 use tauri::{
@@ -144,6 +146,7 @@ async fn submit(
     priority: Option<String>,
     key: Option<String>,
     image: Option<String>,
+    video: Option<bool>,
 ) -> ResultText<String> {
     let host = settings.host()?;
     let password = settings
@@ -168,11 +171,16 @@ async fn submit(
             return Err("Invalid issue key".into());
         }
         let data = STANDARD
-            .decode(image.ok_or("Missing screenshot")?)
+            .decode(image.ok_or("Missing attachment")?)
             .map_err(error)?;
+        let (name, mime) = if video.unwrap_or(false) {
+            ("recording.mp4", "video/mp4")
+        } else {
+            ("capture.png", "image/png")
+        };
         let file = reqwest::multipart::Part::bytes(data)
-            .file_name("capture.png")
-            .mime_str("image/png")
+            .file_name(name)
+            .mime_str(mime)
             .map_err(error)?;
         request(format!("issue/{issue}/attachments"))
             .header("X-Atlassian-Token", "no-check")
@@ -224,7 +232,7 @@ async fn submit(
             401 => "Check your Jira email and API token.",
             403 => "Check project and attachment permissions.",
             400 | 404 => "Check the site, project, issue type, priority and required fields.",
-            413 => "The screenshot exceeds the upload limit.",
+            413 => "The attachment exceeds the upload limit.",
             429 => "Wait before retrying.",
             _ => "Check Jira before retrying.",
         };
@@ -486,10 +494,27 @@ fn main() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
+                #[cfg(windows)]
+                if recording::active() {
+                    if let Some(view) = window.get_webview_window("main") {
+                        let _ = view.eval("cancelRecording()");
+                    }
+                    return;
+                }
                 let _ = window.hide();
             }
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(windows)]
+            recording::select_screen,
+            #[cfg(windows)]
+            recording::toolbar,
+            #[cfg(windows)]
+            recording::frame,
+            #[cfg(windows)]
+            recording::restore,
+            #[cfg(windows)]
+            recording::move_bar,
             about,
             open_repository,
             capture,
