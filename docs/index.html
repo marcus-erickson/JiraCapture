@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-type="software">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<title>Jira Quick Capture for Windows · Marcus Erickson</title>
+<meta name="description" content="Capture part of your screen, annotate it and create Jira Cloud bugs and feature requests from the Windows tray. Free and open source.">
+<style>
+* { box-sizing:border-box }
+body { margin:0; background:#f5f8fc; color:#112849; font:16px/1.55 system-ui,sans-serif }
+main,header,footer { width:min(1120px,90%); margin:auto }
+header,footer,nav { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap }
+header { padding:24px 0; border-bottom:1px solid #ced9e8 }
+a { color:#174dcc; text-underline-offset:4px }
+a:hover { text-decoration-thickness:2px }
+header a { font-weight:600; text-decoration:none }
+main { display:grid; grid-template-columns:1fr 46%; gap:7%; align-items:center; padding:56px 0; min-height:calc(100svh - 160px) }
+h1 { font-size:clamp(48px,6vw,86px); letter-spacing:-.065em; line-height:1; margin:0 }
+p { color:#425873; max-width:46ch }
+.lead { font-size:clamp(18px,1.6vw,22px); margin:24px 0 30px }
+nav { justify-content:flex-start }
+.download { display:inline-block; padding:14px 22px; background:#194fd3; color:white; border-radius:9px; text-decoration:none; font-weight:650; transition:transform .18s, background .18s }
+.download:hover { transform:translateY(-2px); background:#103ba8 }
+.download:active { transform:translateY(1px) }
+small { display:block; color:#536782; margin-top:14px }
+figure { margin:0; padding:7%; border-radius:22px; background-color:#c3dcff; background-image:radial-gradient(#94b7ed 1px,transparent 1px); background-size:17px 17px }
+img { display:block; width:100%; border-radius:12px; box-shadow:0 14px 36px #153a7e35 }
+footer { border-top:1px solid #ced9e8; padding:20px 0; font-size:14px; color:#475b73 }
+@media(prefers-reduced-motion:no-preference) {
+  [data-enter] { animation:rise .45s ease-out both }
+  figure[data-enter] { animation-delay:.12s }
+  @keyframes rise { from { opacity:0; transform:translateY(12px) } }
+}
+@media(max-width:760px) {
+  main { grid-template-columns:1fr; gap:32px; padding:40px 0 }
+  figure { max-width:500px; margin:auto }
+  header,footer { font-size:14px }
+  nav a { width:100%; text-align:center; padding:10px }
+  nav { gap:4px }
+}
+</style>
+</head>
+<body>
+<header>
+  <a href="https://marcus-erickson.github.io/">← Marcus Erickson’s AI Builds</a>
+  <a href="https://github.com/marcus-erickson/JiraCapture">GitHub ↗</a>
+</header>
+<main>
+  <section data-enter>
+    <h1>Jira Quick<br>Capture</h1>
+    <p class="lead">Spot a bug? Grab part of your screen, draw an arrow and send it to Jira Cloud. On a customer call, type a feature request and save it for triage.</p>
+    <nav aria-label="Download and setup">
+      <a class="download" href="https://github.com/marcus-erickson/JiraCapture/releases/download/v0.2.0/JiraQuickCapture-0.2.0-windows-x64.zip">Download for Windows</a>
+      <a href="https://github.com/marcus-erickson/JiraCapture/releases/tag/v0.2.0">Release notes &amp; checksum</a>
+    </nav>
+    <small>v0.2.0 preview · Windows 11 x64 · 4 MB ZIP · Unsigned</small>
+    <p>Extract the ZIP and run <strong>JiraQuickCapture.exe</strong>. Connect your project in <a href="https://github.com/marcus-erickson/JiraCapture#connect-jira-cloud">Settings</a>, then click the tray icon or press <strong>Ctrl+Shift+J</strong> to capture a ticket.</p>
+  </section>
+  <figure data-enter>
+    <img src="preview.png" width="490" height="600" style="height:auto" alt="Jira Quick Capture form showing an example high-priority bug about a missing CSV row, with Capture area, Save and Save and Go controls.">
+  </figure>
+</main>
+<footer>
+  <span>Free and open source · <a href="https://github.com/marcus-erickson/JiraCapture/blob/main/LICENSE">MIT License</a></span>
+  <span>Independent project. No affiliation with or endorsement by Atlassian.</span>
+</footer>
+</body>
+</html>
