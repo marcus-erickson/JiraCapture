@@ -1,0 +1,4 @@
+---
+layout: null
+---
+{% capture landing %}{% include_relative docs/index.html %}{% endcapture %}{{ landing | replace: 'src="preview.png"', 'src="docs/preview.png"' }}
