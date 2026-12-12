@@ -1,11 +1,19 @@
 # Jira Quick Capture
 
-File a bug while testing a product or capture a customer request during a call. This small Windows tray app sends a note and optional annotated screenshots to your Jira Cloud project.
+File a bug while testing a product or capture a customer request during a call. Send a note, set a priority and attach annotated screenshots to a Jira Cloud ticket. Open the new ticket in your preferred Chrome profile or copy its URL from **Recently created**.
+
+[Project page](https://marcus-erickson.github.io/JiraCapture/) · [Install on Windows](#download-and-run) · [Build on Windows](#build-on-windows) · [Build and install on Mac](#build-and-install-on-mac)
+
+| Version | Availability |
+| --- | --- |
+| [0.2.0 preview](https://github.com/marcus-erickson/JiraCapture/releases/tag/v0.2.0) | Portable Windows 11 x64 ZIP. Includes screenshot editing and Jira submission. |
+| 0.3.0 in development | Windows area selector, video with optional narration, Clear and a wait cursor while saving. These changes are not in the preview ZIP. |
+| macOS | Experimental source build only. No tested installer or video recording. |
 
 ## Download and run
 
-1. Open [JiraCapture releases](https://github.com/marcus-erickson/JiraCapture/releases). Download the Windows x64 ZIP and its matching `.sha256` file.
-2. In PowerShell, run `Get-FileHash .\JiraQuickCapture-*.zip -Algorithm SHA256` in the download folder. Compare the result with the matching checksum.
+1. Open the [Windows preview](https://github.com/marcus-erickson/JiraCapture/releases/tag/v0.2.0). Download the Windows x64 ZIP and its matching `.sha256` file.
+2. In PowerShell, run `Get-FileHash .\JiraQuickCapture-0.2.0-windows-x64.zip -Algorithm SHA256` in the download folder. Compare the result with the matching checksum.
 3. Extract the entire ZIP into a permanent folder. Open **JiraQuickCapture.exe**. Create a shortcut if you like. Closing the window keeps the app in the tray. Right-click the tray icon and select **Quit** before replacing the files.
 
 Target platform is Windows 11 x64 with [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and Windows Snipping Tool. You can also paste an image. The executable is unsigned. Windows may display an unknown publisher or SmartScreen warning. Verify the source and checksum and follow your organization’s software policy. The ZIP needs no development tools. macOS code is experimental and has no tested release. Linux is unsupported.
@@ -21,32 +29,66 @@ Your account needs project access and permission to create issues and add attach
 ## Quick demonstration
 
 1. Click the tray icon or press **Ctrl+Shift+J**. Choose **Bug**. Type “Export drops the last row” as the title and describe the missing row. Without a title, the first line of your note becomes the summary.
-2. Choose **Capture area**, drag around the result and click its thumbnail. Draw an arrow or box, add a line, or click **Text**, type a label and place it. Crop to the relevant area. Undo or revert before clicking **Done**.
+2. Choose **Capture area** and drag over the part you want to show, or paste a screenshot. The Windows preview uses Snipping Tool. Click the thumbnail to add arrows, boxes, lines or text, crop, undo or revert. Click **Done** to keep the edits.
 3. Choose priority or leave Jira’s default. **Save** or **Ctrl+Enter** creates a real issue. **Save and Go** also opens it. To share the link, use **Copy URL** beside a recent ticket.
 4. For a customer request, choose **Feature request** and type just the note. Screenshots are optional.
 
 If uploads fail after creation, retry the remaining attachments on the existing ticket. After a timeout check Jira before retrying. A request may already have succeeded. Drafts and pending uploads are lost on quit.
 
+## Windows 0.3.0 in development
+
+These instructions apply to the development build with **Record video**. The public preview and its source tag do not include these controls.
+
+- For a screenshot or video, move the app to the target display and drag when prompted. Press **Esc** before or during the drag to return to your draft. Shift-click **Capture area** for Windows Snipping Tool across displays.
+- **Clear** immediately removes the title, note, priority and attachments. After a partial upload, **Discard uploads** leaves the Jira ticket in place.
+- A play icon distinguishes videos from still images. The wait cursor indicates that a save is underway.
+
+### Record a short video
+
+Move Quick Capture to the display you want to record. Click **Record video** and drag across the area to keep. Use the grip to move the floating toolbar. Choose 30, 60 or 120 seconds, turn **Mic on** for narration if desired, then click **Record**. Recording starts after three seconds. **Pause** stops the timer and **Resume** continues. Click **Stop** or let the timer finish. Preview the MP4 and choose **Discard** or **Attach video**. You can include screenshots on the same ticket.
+
+Settings → Recording controls the initial time limit and whether to use your system microphone. The defaults are 60 seconds and microphone off. System audio is excluded. Recording requires MP4 encoding in WebView2 and targets 15 frames per second at up to 1920 × 1080. Protected content may appear blank. Review the full clip, including notifications and narration, before saving. Videos stay in memory until removed, uploaded or the app quits. Jira attachment limits apply.
+
 ## Privacy
 
-The app contacts the configured Atlassian Cloud site for project priorities, recent tickets, submissions and uploads. There is no analytics service. The token uses Windows Credential Manager. Site, email, project, issue types and Chrome profile folder persist in the current user’s local WebView storage. Deleting the ZIP does not clear these settings. The profile menu reads local Chrome profile names and account labels. Opening links uses your browser.
+The app contacts the configured Atlassian Cloud site for project priorities, recent tickets, submissions and uploads. There is no analytics service. The token uses Windows Credential Manager or macOS Keychain. Site, email, project, issue types and Chrome profile folder persist in the current user’s local WebView storage. Deleting the ZIP does not clear these settings. The profile menu reads local Chrome profile names and account labels. Opening links uses your browser.
 
-The editor retains originals in memory while editing. Only the saved PNG is uploaded. Capture waits up to 45 seconds for a new clipboard image, so review the thumbnail before saving. Windows clipboard history, sync and Snipping Tool may keep additional copies. See [Security](SECURITY.md).
+The editor retains originals in memory while editing. Only the saved PNG is uploaded. The Windows Snipping Tool flow waits up to 45 seconds for a new clipboard image. Windows clipboard history, sync and Snipping Tool may keep additional copies. See [Security](SECURITY.md).
 
-## Build
+## Build on Windows
 
-Install [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/), including MSVC C++ build tools, a Windows SDK, WebView2 and stable Rust x64 MSVC. No Node build is needed. Run from the project root in PowerShell 7.4 or newer.
+Use Windows 11 x64. Install Git, PowerShell 7.4 or later and the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/). In Visual Studio Build Tools select **Desktop development with C++** with MSVC and the Windows SDK. Install WebView2 and [Rust](https://rustup.rs/) with the stable x64 MSVC toolchain. Reopen PowerShell and check that `rustc -vV` shows `x86_64-pc-windows-msvc` as the host.
+
+Run these commands in PowerShell 7 to reproduce the preview. Omit `--branch v0.2.0` to build the current public branch instead. Neither platform requires Node.js to build the app.
 
 ```powershell
-git clone https://github.com/marcus-erickson/JiraCapture.git
+git clone --branch v0.2.0 https://github.com/marcus-erickson/JiraCapture.git
 Set-Location JiraCapture
-cargo test --locked
-cargo run --locked
-# Quit the tray application before packaging
 ./scripts/package.ps1
+Invoke-Item ./dist
 ```
 
-The package script writes the ZIP and checksum under `dist`. Use `-Draft` for local previews before publication metadata is complete. Version comes from Cargo.toml. The UI is plain HTML, CSS and JavaScript embedded by Tauri 2. Rust handles Jira REST API v3, credentials, tray controls, capture and browser launch.
+The script runs Rust tests, builds the executable and writes a ZIP and SHA-256 file. Extract the ZIP and run **JiraQuickCapture.exe** as described [above](#download-and-run). For development, run `cargo run --locked` from the repository and quit from the tray before rebuilding.
+
+## Build and install on Mac
+
+Build on the Mac you plan to use. This path is experimental and has not been verified on macOS. The Windows ZIP cannot run directly on a Mac.
+
+1. In Terminal run `xcode-select --install` and finish the installer if prompted. Follow the [Tauri macOS prerequisites](https://v2.tauri.app/start/prerequisites/) to install stable Rust with rustup. Reopen Terminal and check `cargo --version`.
+2. Build the preview with the [Tauri 2 CLI](https://v2.tauri.app/reference/cli/). Omit `--branch v0.2.0` for the current public branch.
+
+```sh
+git clone --branch v0.2.0 https://github.com/marcus-erickson/JiraCapture.git
+cd JiraCapture
+cargo install tauri-cli --version '^2' --locked
+cargo test --locked
+cargo tauri build --bundles app
+open target/release/bundle/macos
+```
+
+3. In Finder, drag **Jira Quick Capture.app** into **Applications** and open it. This local build has no Developer ID signature or notarization. Follow your Mac’s security policy.
+4. [Connect Jira Cloud](#connect-jira-cloud). Click **Capture area** and allow screen recording if prompted. In **System Settings → Privacy & Security → Screen & System Audio Recording** (called **Screen Recording** on older versions), enable the app and quit and reopen it if requested. The Mac uses the system screenshot selector. You can also paste a screenshot.
+5. To check setup without filing a real issue, confirm that recent tickets load and that clicking a screenshot thumbnail opens the editor. Quit from the menu bar before replacing the app.
 
 ## License and support
 
