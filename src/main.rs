@@ -14,6 +14,16 @@ fn error(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+fn token_error(err: keyring::Error) -> String {
+    match err {
+        keyring::Error::NoEntry => "Save a Jira API token in Settings first.".into(),
+        _ if cfg!(target_os = "macos") => {
+            "Couldn’t access the saved Jira token. Check Keychain permissions and try again.".into()
+        }
+        _ => "Couldn’t access the saved Jira token. Check your credential manager.".into(),
+    }
+}
+
 #[derive(serde::Deserialize)]
 struct Settings {
     #[serde(rename = "chromeProfile")]
@@ -54,7 +64,7 @@ fn save_token(settings: Settings, token: String) -> ResultText<()> {
 #[tauri::command]
 async fn priorities(settings: Settings) -> ResultText<Vec<String>> {
     let host = settings.host()?;
-    let token = settings.credential()?.get_password().map_err(error)?;
+    let token = settings.credential()?.get_password().map_err(token_error)?;
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(15))
@@ -120,7 +130,7 @@ async fn recent(settings: Settings) -> ResultText<Value> {
     {
         return Err("Invalid project key".into());
     }
-    let token = settings.credential()?.get_password().map_err(error)?;
+    let token = settings.credential()?.get_password().map_err(token_error)?;
     let response = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(15))
@@ -149,10 +159,7 @@ async fn submit(
     video: Option<bool>,
 ) -> ResultText<String> {
     let host = settings.host()?;
-    let password = settings
-        .credential()?
-        .get_password()
-        .map_err(|_| "Save a Jira API token in Settings first.")?;
+    let password = settings.credential()?.get_password().map_err(token_error)?;
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(40))
@@ -402,6 +409,17 @@ fn open_repository() -> ResultText<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn credential_access_failure_is_not_a_missing_token() {
+        let missing = token_error(keyring::Error::NoEntry);
+        assert!(missing.contains("Settings"));
+        let denied = token_error(keyring::Error::NoStorageAccess(Box::new(
+            std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+        )));
+        assert!(denied.contains("access"));
+        assert_ne!(denied, missing);
+    }
 
     #[test]
     fn credentials_are_scoped_to_a_single_cloud_site() {

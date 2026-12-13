@@ -2,6 +2,7 @@ const {invoke} = window.__TAURI__.core;
 const $ = id => document.getElementById(id);
 const dialog = document.querySelector("dialog");
 const fields = ["site","email","code","bugType","featureType"];
+const keychainHint = /Macintosh/.test(navigator.userAgent) ? " Check for a Keychain prompt." : "";
 let config = JSON.parse(localStorage.getItem("jira") || "null");
 let type = "bug";
 let pending = null;
@@ -63,6 +64,7 @@ async function loadPriorities() {
 }
 let recentIssues = [];
 function showRecent(settings) {
+  $("retryRecent").hidden = true;
   const list = $("recent");
   list.replaceChildren();
   for (const {key, fields} of recentIssues) {
@@ -95,8 +97,9 @@ function showRecent(settings) {
 }
 async function loadRecent() {
   const account = config;
+  $("retryRecent").hidden = true;
   recentIssues = [];
-  $("recent").textContent = account ? "Loading…" : "Connect Jira in Settings to see your tickets.";
+  $("recent").textContent = account ? "Loading tickets…" + keychainHint : "Connect Jira in Settings to see your tickets.";
   if (!account) return;
   const settings = {...account, project:account.code, kind:account.bugType};
   try {
@@ -105,10 +108,13 @@ async function loadRecent() {
     const keys = new Set(recentIssues.map(issue => issue.key));
     recentIssues = recentIssues.concat(issues.filter(issue => !keys.has(issue.key))).slice(0,5);
     showRecent(settings);
-  } catch {
-    if (account === config && !recentIssues.length) $("recent").textContent = "Couldn’t load recent tickets from Jira.";
+  } catch (error) {
+    if (account !== config || recentIssues.length) return;
+    $("recent").textContent = "Couldn’t load recent tickets from Jira. " + String(error);
+    $("retryRecent").hidden = false;
   }
 }
+$("retryRecent").onclick = loadRecent;
 function refresh() {
   $("clear").disabled = busy;
   $("clear").textContent = pending ? "Discard uploads" : "Clear";
@@ -149,7 +155,7 @@ function refresh() {
     return item;
   }));
 }
-async function settings() {
+async function openSettings() {
   $("defaultMic").value = config?.defaultMic || "off";
   $("defaultLimit").value = config?.defaultLimit || "60";
   if (config) for (const field of fields) $(field).value = config[field];
@@ -177,7 +183,12 @@ async function settings() {
     menu.disabled = false;
   }
 }
-$("settings").onclick = settings;
+$("settings").onclick = openSettings;
+$("backToDraft").onclick = () => $("setupRequired").close();
+$("openSettings").onclick = () => {
+  $("setupRequired").close();
+  return openSettings();
+};
 $("cancel").onclick = ()=>dialog.close();
 document.querySelector("form").onsubmit = async event=>{
   event.preventDefault();
@@ -233,18 +244,24 @@ document.addEventListener("paste",event=>{
 });
 $("send").onclick = () => saveTicket(false);
 $("go").onclick = () => saveTicket(true);
+$("dismissError").onclick = () => $("saveError").close();
+function showSaveError(reason) {
+  $("saveErrorTitle").textContent = pending ? "Attachment upload failed" : "Couldn’t save ticket";
+  $("saveReason").textContent = pending ? pending + " was created. " + reason : String(reason);
+  $("saveError").showModal();
+}
 async function saveTicket(openTicket) {
   if (busy) return;
-  if (!config) return settings();
+  if (!config) return $("setupRequired").showModal();
   const note = $("note").value.trim();
   const title = $("title").value.trim();
   const priority = priorityMenu.value === "__custom" ? $("customPriority").value.trim() : priorityMenu.value;
-  if (!note && !title) return $("note").focus();
+  if (!note && !title) return showSaveError("Enter a title or note before saving.");
   const settings = {...config,project:config.code,kind:config[type+"Type"]};
   busy = true;
   document.documentElement.setAttribute("aria-busy", "true");
   try {
-    $("message").textContent = "";
+    $("message").textContent = (pending ? "Uploading attachments…" : "Saving to Jira…") + keychainHint;
     refresh();
     if (!pending) {
       pending = await invoke("submit",{settings,note,title,priority,key:null,image:null});
@@ -273,6 +290,7 @@ async function saveTicket(openTicket) {
     }
   } catch(e) {
     $("message").textContent = (pending ? "Ticket created. Upload failed. " : "") + String(e);
+    showSaveError(e);
   } finally {
     document.documentElement.removeAttribute("aria-busy");
     busy = false;

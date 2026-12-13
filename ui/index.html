@@ -16,6 +16,7 @@
 <div role="status" id="message"></div>
 <h2 id="historyTitle">RECENTLY CREATED</h2>
 <section id="recent" aria-labelledby="historyTitle"></section>
+<button id="retryRecent" hidden>Retry loading tickets</button>
 </main>
 <dialog><form>
 <strong>Jira Cloud settings</strong>
@@ -32,6 +33,19 @@
 <small id="error">Use the issue type names from your project.</small>
 <footer><button type="button" id="cancel">Cancel</button><button class="primary">Save</button></footer>
 </form></dialog>
+<dialog id="setupRequired" role="alertdialog" aria-labelledby="setupTitle" aria-describedby="setupMessage">
+  <strong id="setupTitle">Jira settings required</strong>
+  <p id="setupMessage">Your ticket wasn’t saved. Connect Jira in Settings, then try saving again. Your draft will stay here.</p>
+  <footer>
+    <button id="backToDraft">Back to draft</button>
+    <button id="openSettings" class="primary">Open Settings</button>
+  </footer>
+</dialog>
+<dialog id="saveError" role="alertdialog" aria-labelledby="saveErrorTitle" aria-describedby="saveReason">
+  <strong id="saveErrorTitle">Save failed</strong>
+  <p id="saveReason"></p>
+  <button class="primary" id="dismissError">Back to draft</button>
+</dialog>
 <dialog id="preview" aria-label="Screenshot preview">
   <header>
     <button id="arrow" aria-pressed="true">↗ Arrow</button>
