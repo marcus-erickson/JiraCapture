@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jira Quick Capture · Mac setup</title>
+<style>
+body{margin:0 auto;padding:32px 6%;max-width:720px;color:#152c4c;background:#f7f9ff;font:16px/1.55 system-ui,sans-serif}
+h1,h2{line-height:1.2;letter-spacing:-.035em}h1{font-size:36px;margin:8px 0 24px}h2{margin:28px 0 8px;font-size:22px}
+p,ol{margin:8px 0 14px}ol{padding-left:1.4em}li{margin:.5em 0}a,small{color:#174dc7}small{font-weight:650}
+aside{border-left:4px solid #dc9000;background:#fff6dc;padding:14px 18px;color:#583b0b}
+code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;background:#e9effb;padding:12px;font-size:13px}
+@media print{body{padding:0;font-size:11pt}h2{margin-top:16px}}
+</style>
+<main>
+<small>MAC PREVIEW · 0.3.0 · APPLE SILICON AND INTEL</small>
+<h1>Set up Jira Quick Capture</h1>
+<aside><strong>This preview is not notarized by Apple.</strong> It has a local signature and no verified Developer ID. On a managed Mac, check with IT before installing. If you can’t verify the download or your company blocks it, stop and ask IT.</aside>
+<h2>1. Check the download</h2>
+<p>Download the DMG and its matching SHA-256 file from the <a href="https://github.com/marcus-erickson/JiraCapture/releases/tag/mac-v0.3.0-preview.1">GitHub release</a>. With both files in Downloads, run this in Terminal and look for <strong>OK</strong>.</p>
+<code>cd ~/Downloads
+shasum -a 256 -c JiraQuickCapture-0.3.0-mac-universal-preview.1.dmg.sha256</code>
+<h2>2. Install the app</h2>
+<p>Open the DMG, drag <strong>Jira Quick Capture</strong> into <strong>Applications</strong>, then eject the disk image. Open the app from Applications. If macOS cannot verify the developer, follow <a href="https://support.apple.com/en-us/102445">Apple’s guidance</a> only if your organization permits it and you trust the file. Stop if macOS reports malware or a damaged app.</p>
+<h2>3. Connect your Jira Cloud account</h2>
+<ol>
+<li>Open <strong>Settings</strong>. Enter your site name (the part before <strong>.atlassian.net</strong>), Atlassian email and project key.</li>
+<li>Use your own <a href="https://id.atlassian.com/manage-profile/security/api-tokens">Atlassian API token</a>. This preview uses <strong>Create API token</strong> without scopes. If your organization requires scoped tokens, contact your administrator. The app stores the token in macOS Keychain.</li>
+<li>Enter your project’s exact issue type names, such as Bug and Story. Save and check the recent tickets list. An empty list is fine. Creating and attaching issues requires project permissions.</li>
+</ol>
+<h2>4. Test capture without filing a ticket</h2>
+<p>Press <strong>⌘ Shift J</strong> while the app is running. Click <strong>Capture area</strong> and select a harmless area. Add an arrow, then click <strong>Done</strong> to keep the edited thumbnail. <strong>Copy image</strong> copies it without submitting. Use <strong>Clear</strong> to discard the test.</p>
+<p>If blocked, open <strong>System Settings → Privacy &amp; Security → Screen &amp; System Audio Recording</strong>. Use the top <strong>+</strong> to add Jira Quick Capture from Applications if it’s missing. Enable it and reopen the app if prompted. You can also paste a screenshot or use <strong>Attach file</strong>.</p>
+<h2>5. File a real issue</h2>
+<p>Choose Bug or Feature request. Add a title and formatted description. For a silent clip of up to 60 seconds, use <strong>Record video</strong>, review it and select <strong>Attach video</strong>. Review every attachment for sensitive information. <strong>Save</strong> or <strong>⌘ Return</strong> creates a Jira ticket.</p>
+<p>Use <strong>Retry upload</strong> after a partial upload. After a timeout, check Jira before trying again. Closing the window keeps the app running. Quitting from the menu bar discards open drafts and pending uploads.</p>
+</main>
+</html>

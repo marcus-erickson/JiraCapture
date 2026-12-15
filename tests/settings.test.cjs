@@ -6,7 +6,7 @@ const vm = require("node:vm");
 function startApp(config = null, invoke = async () => []) {
   const html = fs.readFileSync(require.resolve("../ui/index.html"), "utf8");
   const elements = Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(([,id]) =>
-    [id, {value:"", append(){}, focus(){}, replaceChildren(){}, click(){ return this.onclick(); },
+    [id, {childNodes:[], innerText:"", value:"", append(){}, focus(){}, replaceChildren(){}, click(){ return this.onclick(); },
       showModal(){ this.open = true; }, close(){ this.open = false; }}]));
   const settings = {addEventListener(){}, showModal(){ this.open = true; }};
   const calls = [];
@@ -18,7 +18,7 @@ function startApp(config = null, invoke = async () => []) {
     addEventListener(event, handler){ this[event] = handler; }
   };
   vm.runInNewContext(fs.readFileSync(require.resolve("../ui/app.js"), "utf8"), {
-    document, navigator:{userAgent:"Macintosh"}, Option: class {}, localStorage:{getItem:()=>JSON.stringify(config)},
+    jiraDescription:require("../ui/description.js").jiraDescription, document, navigator:{userAgent:"Macintosh"}, Option: class {}, localStorage:{getItem:()=>JSON.stringify(config)},
     window:{__TAURI__:{core:{invoke:async command => { calls.push(command); return invoke(command); }}}}
   });
   return {elements, settings, calls, document};
@@ -26,7 +26,7 @@ function startApp(config = null, invoke = async () => []) {
 
 test("saving without Jira setup warns before opening settings and keeps the draft", async () => {
   const {elements,settings,calls,document} = startApp();
-  elements.note.value = "Draft";
+  elements.note.innerText = "Draft";
   for (const button of [elements.send, elements.go]) {
     await button.click();
     assert.ok(elements.setupRequired?.open, "show the missing settings warning");
@@ -39,7 +39,7 @@ test("saving without Jira setup warns before opening settings and keeps the draf
   await elements.openSettings.click();
   assert.equal(elements.setupRequired.open, false);
   assert.ok(settings.open);
-  assert.equal(elements.note.value, "Draft");
+  assert.equal(elements.note.innerText, "Draft");
   assert.ok(!calls.includes("submit"));
 });
 
@@ -65,12 +65,12 @@ test("failed save shows the reason and keeps the draft without resubmitting", as
     if (command === "submit") throw "Jira 400";
     return [];
   });
-  elements.note.value = "Draft";
+  elements.note.innerText = "Draft";
   await elements.go.click();
   assert.ok(elements.saveError.open);
   assert.match(elements.saveReason.textContent, /400/);
   elements.dismissError.click();
-  assert.equal(elements.note.value, "Draft");
+  assert.equal(elements.note.innerText, "Draft");
   assert.equal(calls.filter(c => c === "submit").length, 1);
 });
 

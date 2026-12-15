@@ -25,9 +25,10 @@ function clearDraft() {
     if (file.video) URL.revokeObjectURL(file.url);
   }
   images.length = 0;
-  for (const id of ["title","priority","customPriority","note"]) $(id).value = "";
+  for (const id of ["title","priority","customPriority"]) $(id).value = "";
   $("customPriority").hidden = true;
   $("labelText").value = "";
+  $("note").replaceChildren();
 }
 $("clear").onclick = () => {
   if (busy) return;
@@ -121,9 +122,10 @@ function refresh() {
   $("send").textContent = busy ? "Working…" : pending ? "Retry upload" : "Save";
   $("go").textContent = pending ? "Retry and Go ↗" : "Save and Go ↗";
   $("go").disabled = busy;
-  for (const id of ["title","priority","customPriority","note","capture","recordVideo","bug","feature","settings"]) {
+  for (const id of ["title","priority","customPriority","capture","recordVideo","chooseFile","bug","feature","settings"]) {
     $(id).disabled = busy || !!pending;
   }
+  $("description").inert = busy || !!pending;
   $("send").disabled = busy;
   $("images").replaceChildren(...images.map((attachment,index)=>{
     const item = document.createElement("div");
@@ -215,24 +217,47 @@ document.querySelector("form").onsubmit = async event=>{
 for (const id of ["bug","feature"]) $(id).onclick = ()=>{
   type = id;
   for (const option of ["bug","feature"]) $(option).setAttribute("aria-pressed",String(option===type));
-  $("note").placeholder = type==="bug" ? "What happened?" : "What would you like to see?";
+  $("note").dataset.placeholder = type==="bug" ? "What happened?" : "What would you like to see?";
   $("note").focus();
 };
-async function addImage(getImage) {
+function captureError(error) {
+  if (error === "SCREEN_CAPTURE_DENIED") {
+    $("capturePermission").showModal();
+    $("message").textContent = "macOS blocked screen capture. Paste an image or use Attach file.";
+  } else $("message").textContent = String(error);
+}
+$("closePermission").onclick = () => $("capturePermission").close();
+$("screenSettings").onclick = async () => {
+  $("capturePermission").close();
+  try { await invoke("screen_settings"); }
+  catch (error) { $("message").textContent = String(error); }
+};
+function attachScreenshot(png) {
+  const attachment = {original:png, png, marks:[]};
+  images.push(attachment);
+  return attachment;
+}
+async function addImage(getImage, openEditor = false) {
+  if (busy || pending) return;
+  let attachment;
   busy = true;
   refresh();
   try {
     const png = await getImage();
-    images.push({original:png, png, marks:[]});
+    attachment = attachScreenshot(png);
     $("message").textContent = "";
-  } catch(e) { $("message").textContent = String(e); }
+  } catch(e) { captureError(e); }
   finally { busy=false; refresh(); $("note").focus(); }
+  if (openEditor && attachment) editScreenshot(attachment);
 }
 document.addEventListener("paste",event=>{
   const file = [...event.clipboardData.files].find(f=>f.type.startsWith("image/"));
   if (!file || busy || pending || document.querySelector("dialog[open]")) return;
   event.preventDefault();
-  addImage(async ()=>{
+  addImageFile(file);
+});
+function addImageFile(file) {
+  return addImage(async ()=>{
     const bitmap = await createImageBitmap(file);
     const canvas = document.createElement("canvas");
     canvas.width = bitmap.width;
@@ -241,7 +266,18 @@ document.addEventListener("paste",event=>{
     bitmap.close();
     return canvas.toDataURL().split(",")[1];
   });
-});
+}
+$("chooseFile").onclick = () => $("mediaFile").click();
+$("mediaFile").onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file || busy || pending) return;
+  if (file.type.startsWith("image/")) return addImageFile(file);
+  if (["video/mp4","video/quicktime"].includes(file.type) || /\.mov$/i.test(file.name)) {
+    return previewVideo({video:file, url:URL.createObjectURL(file)});
+  }
+  $("message").textContent = "Choose an image, MOV or MP4 file.";
+};
 $("send").onclick = () => saveTicket(false);
 $("go").onclick = () => saveTicket(true);
 $("dismissError").onclick = () => $("saveError").close();
@@ -253,7 +289,7 @@ function showSaveError(reason) {
 async function saveTicket(openTicket) {
   if (busy) return;
   if (!config) return $("setupRequired").showModal();
-  const note = $("note").value.trim();
+  const note = $("note").innerText.trim();
   const title = $("title").value.trim();
   const priority = priorityMenu.value === "__custom" ? $("customPriority").value.trim() : priorityMenu.value;
   if (!note && !title) return showSaveError("Enter a title or note before saving.");
@@ -264,7 +300,8 @@ async function saveTicket(openTicket) {
     $("message").textContent = (pending ? "Uploading attachments…" : "Saving to Jira…") + keychainHint;
     refresh();
     if (!pending) {
-      pending = await invoke("submit",{settings,note,title,priority,key:null,image:null});
+      const description = note ? jiraDescription($("note")) : null;
+      pending = await invoke("submit",{settings,note,description,title,priority,key:null,image:null});
       const summary = title || Array.from(note.split(/\r?\n/)[0]).slice(0,125).join("");
       recentIssues.unshift({key:pending, fields:{summary}});
       recentIssues = recentIssues.slice(0,5);
@@ -273,7 +310,8 @@ async function saveTicket(openTicket) {
     while (images.length) {
       const file = images[0];
       const image = file.video ? await readVideo(file.video) : file.png;
-      await invoke("submit",{settings,note,key:pending,image,video:!!file.video});
+      await invoke("submit",{settings,note,key:pending,image,video:!!file.video,
+        videoType:file.video?.type || (/\.mov$/i.test(file.video?.name) ? "video/quicktime" : null)});
       if (file.video) URL.revokeObjectURL(file.url);
       images.shift();
     }

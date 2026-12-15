@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.3.0 Mac preview 1
+
+Universal DMG for macOS 13 and later. This preview uses an ad hoc signature and is not notarized by Apple. Includes rich descriptions, automatic screenshot markup, clipboard copy, silent MOV capture, file attachments and Jira error messages. See the [Mac guide](docs/mac.html) before installing.
+
 ## 0.3.0 — Windows recording preview
 
 Record part of a display, optionally narrate with the system microphone, pause and resume from the floating toolbar, then preview and attach the MP4 alongside screenshots. Choose the default recording limit in Settings.

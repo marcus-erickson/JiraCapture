@@ -13,7 +13,6 @@ nav {display:flex;gap:6px}
 nav button {flex:1;background:transparent;border-color:transparent}
 [aria-pressed=true] {background:#e1ebff;color:#184bc0}
 .details {display:grid;grid-template-columns:2fr 1fr;gap:10px}
-textarea {resize:none;height:clamp(88px,calc(100vh - 540px),260px);line-height:1.5;font-size:16px}
 :focus-visible {outline:2px solid #608efb;outline-offset:1px}
 .primary {background:#2056dc;color:white;padding:11px 27px}
 small,#recent,[role=status] {font-size:13px;color:#536781;overflow-wrap:anywhere}
@@ -40,6 +39,8 @@ main {grid-template-columns:minmax(0,1fr)}
 #images button:last-child {width:25px;font-size:17px}
 #preview {width:96vw;height:94vh;padding:12px}
 #preview[open] {display:flex;flex-direction:column;gap:12px}
+#copyStatus:empty {display:none}
+#copyImage {margin-left:auto}
 #preview header {gap:4px;flex-wrap:wrap}
 #preview header button {padding:8px}
 #preview header:first-child {justify-content:flex-start;flex-wrap:nowrap}
@@ -52,7 +53,9 @@ dialog::backdrop {background:#10264c66}
 form {margin:0;gap:10px}
 label {display:grid;gap:3px;font-size:13px;min-width:0}
 input {width:100%;font-size:14px}
-#hint {margin-left:6px}
+.captureActions {display:flex;gap:6px;flex-wrap:wrap}
+.captureActions button {padding:9px 10px}
+#hint {margin-top:-8px}
 #recordSettings {border:1px solid #d4dce9;border-radius:8px}
 #recordSettings label {flex:1}
 body.recording {margin:0;overflow:hidden}
@@ -104,3 +107,21 @@ body.recording > header,body.recording > main {display:none}
 #info summary {cursor:pointer;margin-top:16px;color:#184bc0}
 #info pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto;font:13px/1.5 monospace}
 
+
+#description {background:white;border:1px solid #d4dce9;border-radius:9px;overflow:hidden}
+#description:focus-within {outline:2px solid #608efb;outline-offset:1px}
+#description[inert] {opacity:.65}
+#format {display:flex;align-items:center;gap:2px;padding:4px 7px;border-bottom:1px solid #e5eaf2}
+#format button {display:grid;place-items:center;width:30px;height:28px;padding:0;border:0;border-radius:5px;font:15px Arial,sans-serif}
+#format button:hover {background:#eef3fd}
+#format button[aria-pressed=true] {background:#dce8ff;color:#184bc0}
+#format button:focus-visible {outline-offset:-2px}
+#format i {font:bold italic 17px Georgia,serif}
+#format span {height:17px;width:1px;background:#dae1ee;margin:0 5px}
+#format svg {width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#note {font:16px/1.5 "Segoe UI",sans-serif;height:clamp(104px,calc(100vh - 565px),340px);padding:9px 13px;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;outline:none}
+#note:empty::before,#note:has(>br:only-child)::before {content:attr(data-placeholder);color:#687587;pointer-events:none;position:absolute}
+#note :is(p,ol,ul) {margin:0}
+#note :is(ol,ul) {padding-left:1.6em}
+#note a {color:#184bc0;text-decoration:underline}
+#note strong {font-size:inherit;letter-spacing:inherit}

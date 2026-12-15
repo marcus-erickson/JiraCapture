@@ -9,9 +9,37 @@
   <label>Priority<select id="priority"><option value="">Jira default</option></select></label>
 </div>
 <input id="customPriority" hidden aria-label="Custom priority" placeholder="Enter Jira priority name">
-<textarea autofocus id="note" placeholder="What happened?" aria-label="Ticket note"></textarea>
-<section id="images"></section>
-<div><button id="capture">＋ Capture area</button> <button id="recordVideo" hidden>● Record video</button> <small id="hint">or paste an image</small></div>
+<section id="description" aria-label="Description">
+  <div id="format" role="group" aria-label="Text formatting">
+    <button data-command="bold" title="Bold" aria-label="Bold"><b>B</b></button>
+    <button data-command="italic" title="Italic" aria-label="Italic"><i>I</i></button>
+    <button data-command="underline" title="Underline" aria-label="Underline"><u>U</u></button>
+    <button data-command="strikeThrough" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
+    <span></span>
+    <button data-command="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list">
+      <svg viewBox="0 0 20 20"><path d="M8 5h10M8 10h10M8 15h10M3 5h.5M3 10h.5M3 15h.5"/></svg>
+    </button>
+    <button data-command="insertOrderedList" title="Numbered list" aria-label="Numbered list">
+      <svg viewBox="0 0 20 20"><path d="M8 6h10M8 14h10"/><path stroke-width="1.3" d="M2 4l1.5-1v5M2 12c.5-2 4-1.5 3 .5L2 16h3"/></svg>
+    </button>
+    <span></span>
+    <button id="linkButton" title="Add or edit link" aria-label="Add or edit link">
+      <svg viewBox="0 0 20 20"><path d="M8 6l2-2a4.25 4.25 0 0 1 6 6l-2 2M12 14l-2 2a4.25 4.25 0 0 1-6-6l2-2M7 13l6-6"/></svg>
+    </button>
+    <button id="clearFormat" title="Clear text formatting" aria-label="Clear text formatting">
+      <svg viewBox="0 0 20 20"><path d="M3 4h13M10 4L6 16M12 12l5 5M17 12l-5 5"/></svg>
+    </button>
+  </div>
+  <div id="note" contenteditable="true" autofocus role="textbox" aria-multiline="true" aria-label="Description" data-placeholder="What happened?"></div>
+</section>
+<section id="images" aria-label="Ticket attachments"></section>
+<div class="captureActions">
+  <button id="capture">＋ Capture area</button>
+  <button id="recordVideo" hidden>● Record video</button>
+  <button id="chooseFile">Attach file</button>
+  <input id="mediaFile" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,.mov" hidden>
+</div>
+<small id="hint">You can also paste an image.</small>
 <footer class="actions"><button id="clear">Clear</button><button id="send">Save</button><button class="primary" id="go">Save and Go ↗</button></footer>
 <div role="status" id="message"></div>
 <h2 id="historyTitle">RECENTLY CREATED</h2>
@@ -33,6 +61,19 @@
 <small id="error">Use the issue type names from your project.</small>
 <footer><button type="button" id="cancel">Cancel</button><button class="primary">Save</button></footer>
 </form></dialog>
+<dialog id="linkDialog" aria-label="Edit link">
+  <form id="linkForm">
+    <label>Link text<input id="linkText" placeholder="Use the web address"></label>
+    <label>Web address<input id="linkUrl" type="url" required placeholder="https://example.com"></label>
+    <footer><button type="button" id="cancelLink">Cancel</button><button type="button" id="removeLink">Remove link</button><button class="primary">Apply</button></footer>
+  </form>
+</dialog>
+<dialog id="capturePermission" role="alertdialog" aria-labelledby="permissionTitle">
+  <strong id="permissionTitle">Allow screen capture on this Mac</strong>
+  <p>In Privacy &amp; Security → Screen &amp; System Audio Recording, enable Jira Quick Capture. If it’s already enabled, turn it off and back on for this build.</p>
+  <p>Quitting clears your draft. You can also paste a screenshot or use Attach file.</p>
+  <footer><button id="closePermission">Back to draft</button><button class="primary" id="screenSettings">Open Settings</button></footer>
+</dialog>
 <dialog id="setupRequired" role="alertdialog" aria-labelledby="setupTitle" aria-describedby="setupMessage">
   <strong id="setupTitle">Jira settings required</strong>
   <p id="setupMessage">Your ticket wasn’t saved. Connect Jira in Settings, then try saving again. Your draft will stay here.</p>
@@ -61,7 +102,12 @@
   </header>
   <small id="toolHint" hidden></small>
   <div id="viewport"><canvas id="drawing" aria-label="Drag to mark up screenshot"></canvas></div>
-  <footer><button id="closePreview">Cancel</button><button class="primary" id="done">Done</button></footer>
+  <small id="copyStatus" role="status"></small>
+  <footer>
+    <button id="closePreview">Cancel</button>
+    <button id="copyImage" disabled>Copy image</button>
+    <button class="primary" id="done">Done</button>
+  </footer>
 </dialog>
 <dialog id="labelDialog">
   <form method="dialog">
@@ -94,5 +140,6 @@
   <video id="movie" controls playsinline></video>
   <footer><button id="discard">Discard</button><button id="attach" class="primary">Attach video</button></footer>
 </dialog>
-<script src="app.js"></script><script src="editor.js"></script>
+<script src="description.js"></script><script src="app.js"></script>
+<script src="format.js"></script><script src="editor.js"></script>
 <script src="region.js"></script><script src="recording.js"></script></html>

@@ -152,11 +152,13 @@ async fn recent(settings: Settings) -> ResultText<Value> {
 async fn submit(
     settings: Settings,
     note: String,
+    description: Option<Value>,
     title: Option<String>,
     priority: Option<String>,
     key: Option<String>,
     image: Option<String>,
     video: Option<bool>,
+    video_type: Option<String>,
 ) -> ResultText<String> {
     let host = settings.host()?;
     let password = settings.credential()?.get_password().map_err(token_error)?;
@@ -180,7 +182,9 @@ async fn submit(
         let data = STANDARD
             .decode(image.ok_or("Missing attachment")?)
             .map_err(error)?;
-        let (name, mime) = if video.unwrap_or(false) {
+        let (name, mime) = if video == Some(true) && video_type.as_deref() == Some("video/quicktime") {
+            ("recording.mov", "video/quicktime")
+        } else if video.unwrap_or(false) {
             ("recording.mp4", "video/mp4")
         } else {
             ("capture.png", "image/png")
@@ -205,24 +209,13 @@ async fn submit(
         if summary.is_empty() {
             return Err("Enter a title or note".into());
         }
-        let lines: Vec<_> = note
-            .lines()
-            .map(|line| {
-                let content = if line.is_empty() {
-                    json!([])
-                } else {
-                    json!([{"type":"text","text":line}])
-                };
-                json!({"type":"paragraph","content":content})
-            })
-            .collect();
         let mut fields = json!({
             "project":{"key":settings.project},
             "issuetype":{"name":settings.kind},
             "summary":summary
         });
-        if !lines.is_empty() {
-            fields["description"] = json!({"type":"doc","version":1,"content":lines});
+        if let Some(document) = description {
+            fields["description"] = document;
         }
         if let Some(name) = priority.filter(|s| !s.trim().is_empty()) {
             fields["priority"] = json!({"name":name});
@@ -252,6 +245,36 @@ async fn submit(
         .as_str()
         .map(String::from)
         .ok_or("Check Jira before retrying. No issue key returned.".into())
+}
+
+fn clipboard_image(width: usize, height: usize, rgba: &[u8]) -> ResultText<arboard::ImageData<'_>> {
+    let size = width.checked_mul(height).and_then(|n| n.checked_mul(4));
+    if rgba.is_empty() || size != Some(rgba.len()) {
+        return Err("Invalid screenshot dimensions.".into());
+    }
+    Ok(arboard::ImageData {
+        width,
+        height,
+        bytes: rgba.into(),
+    })
+}
+
+#[tauri::command]
+fn copy_image(request: tauri::ipc::Request<'_>) -> ResultText<()> {
+    let dimension = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok()?.parse::<usize>().ok())
+            .ok_or("Missing screenshot dimensions.")
+    };
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Missing screenshot pixels.".into());
+    };
+    let image = clipboard_image(dimension("x-width")?, dimension("x-height")?, bytes)?;
+    arboard::Clipboard::new()
+        .and_then(|mut clipboard| clipboard.set_image(image))
+        .map_err(error)
 }
 
 #[tauri::command]
@@ -356,24 +379,70 @@ fn snip() -> ResultText<String> {
     Err("Capture timed out. You can also paste a snip.".into())
 }
 #[cfg(target_os = "macos")]
-fn snip() -> ResultText<String> {
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    fn CGPreflightScreenCaptureAccess() -> bool;
+    fn CGRequestScreenCaptureAccess() -> bool;
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn screen_settings() -> ResultText<()> {
+    open::that("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+        .map_err(error)
+}
+
+#[cfg(target_os = "macos")]
+fn mac_media(video: bool) -> ResultText<Vec<u8>> {
+    // Both functions take no pointers. Only prompt after an explicit capture action.
+    if !unsafe { CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() } {
+        return Err("SCREEN_CAPTURE_DENIED".into());
+    }
     let file = std::env::temp_dir().join(format!(
-        "jira-{}-{}.png",
+        "jira-{}-{}.{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_err(error)?
-            .as_nanos()
+            .as_nanos(),
+        if video { "mov" } else { "png" }
     ));
-    std::process::Command::new("/usr/sbin/screencapture")
-        .args(["-i", "-x", "-t", "png"])
-        .arg(&file)
-        .status()
-        .map_err(error)?;
-    let image = std::fs::read(&file);
+    let mut command = std::process::Command::new("/usr/sbin/screencapture");
+    command.args(["-i", "-x"]);
+    if video {
+        command.args(["-v", "-V", "60", "-J", "video"]);
+    } else {
+        command.args(["-t", "png"]);
+    }
+    let result = command.arg(&file).output().map_err(error)?;
+    let media = std::fs::read(&file);
     let _ = std::fs::remove_file(file);
-    Ok(STANDARD
-        .encode(image.map_err(|_| "Capture cancelled or screen recording permission needed.")?))
+    if !result.status.success() || !matches!(&media, Ok(data) if !data.is_empty()) {
+        if !unsafe { CGPreflightScreenCaptureAccess() } {
+            return Err("SCREEN_CAPTURE_DENIED".into());
+        }
+        if let Err(e) = &media {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                return Err(format!("Couldn’t read the capture: {e}"));
+            }
+        }
+        return Err("No capture received. Try again or use Attach file.".into());
+    }
+    media.map_err(error)
+}
+
+#[cfg(target_os = "macos")]
+fn snip() -> ResultText<String> {
+    mac_media(false).map(|data| STANDARD.encode(data))
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn record_mac(window: tauri::WebviewWindow) -> ResultText<tauri::ipc::Response> {
+    window.hide().map_err(error)?;
+    let result = tauri::async_runtime::spawn_blocking(|| mac_media(true)).await;
+    show(&window);
+    result.map_err(error)?.map(tauri::ipc::Response::new)
 }
 fn show(window: &tauri::WebviewWindow) {
     let _ = window.unminimize();
@@ -409,6 +478,17 @@ fn open_repository() -> ResultText<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clipboard_preserves_rgba_and_rejects_invalid_sizes() {
+        let pixels = [255, 0, 0, 255, 0, 128, 255, 128];
+        let image = clipboard_image(2, 1, &pixels).unwrap();
+        assert_eq!((image.width, image.height), (2, 1));
+        assert_eq!(image.bytes.as_ref(), pixels);
+        assert!(clipboard_image(2, 2, &pixels).is_err());
+        assert!(clipboard_image(0, 1, &[]).is_err());
+        assert!(clipboard_image(usize::MAX, 2, &pixels).is_err());
+    }
 
     #[test]
     fn credential_access_failure_is_not_a_missing_token() {
@@ -536,10 +616,15 @@ fn main() {
             about,
             open_repository,
             capture,
+            #[cfg(target_os = "macos")]
+            record_mac,
+            #[cfg(target_os = "macos")]
+            screen_settings,
             save_token,
             submit,
             visit,
             copy_url,
+            copy_image,
             recent,
             priorities,
             chrome_profiles

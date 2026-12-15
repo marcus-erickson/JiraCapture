@@ -1,5 +1,7 @@
 const windowsRecording = /Windows/.test(navigator.userAgent);
-$("recordVideo").hidden = $("recordSettings").hidden = !windowsRecording;
+const macRecording = /Macintosh/.test(navigator.userAgent);
+$("recordVideo").hidden = !windowsRecording && !macRecording;
+$("recordSettings").hidden = !windowsRecording;
 let session = null;
 let reviewing = null;
 
@@ -92,9 +94,25 @@ function cancelRecording() {
   }
 }
 
-$("recordVideo").onclick = () => selectArea("video");
+$("recordVideo").onclick = async () => {
+  if (busy || pending) return;
+  if (!macRecording) return selectArea("video");
+  busy = true;
+  refresh();
+  $("message").textContent = "";
+  try {
+    const data = await invoke("record_mac");
+    const video = new Blob([data], {type:"video/quicktime"});
+    previewVideo({video, url:URL.createObjectURL(video)});
+  } catch (error) {
+    captureError(error);
+  } finally {
+    busy = false;
+    refresh();
+  }
+};
 $("capture").onclick = event => {
-  if (!windowsRecording || event.shiftKey) return addImage(() => invoke("capture"));
+  if (!windowsRecording || event.shiftKey) return addImage(() => invoke("capture"), true);
   return selectArea("image");
 };
 if (windowsRecording) $("capture").title = "Shift-click to use Windows Snipping Tool";
@@ -159,6 +177,7 @@ selector.onpointerup = async event => {
     return;
   }
   if (current.kind === "image") {
+    let attachment;
     // Crop the original frame, which contains neither the hint nor the selection border.
     try {
       const crop = document.createElement("canvas");
@@ -167,12 +186,12 @@ selector.onpointerup = async event => {
       crop.getContext("2d").drawImage($("screen"), current.display.x - area.x, current.display.y - area.y);
       const png = crop.toDataURL("image/png").split(",")[1];
       if (!png) throw new Error("Could not capture this area.");
-      images.push({original:png, png, marks:[]});
+      attachment = attachScreenshot(png);
     } catch (error) {
       return finish(current, error);
     }
     await finish(current);
-    $("note").focus();
+    editScreenshot(attachment);
     return;
   }
   current.area = area;

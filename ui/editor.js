@@ -21,14 +21,15 @@ function editScreenshot(attachment) {
   $("arrow").click();
   const image = new Image();
   editor = { attachment, image, marks: attachment.marks.slice(), actual: false, beforeReset: null };
-  $("done").disabled = $("undo").disabled = $("revert").disabled = true;
+  $("copyImage").disabled = $("done").disabled = $("undo").disabled = $("revert").disabled = true;
+  $("copyStatus").textContent = "";
   drawing.hidden = true;
   preview.showModal();
   image.onload = () => {
     if (editor?.image !== image) return;
     drawing.hidden = false;
     redraw();
-    $("done").disabled = false;
+    updateEditorActions();
   };
   image.onerror = () => {
     if (editor?.image !== image) return;
@@ -89,6 +90,7 @@ function paint({kind, start, end, width, label}) {
 }
 
 function redraw() {
+  $("copyStatus").textContent = "";
   // All marks stay in original image coordinates, even after multiple crops.
   const bounds = editor.marks.findLast(mark => mark.kind === "crop") || {
     x:0, y:0, w:editor.image.naturalWidth, h:editor.image.naturalHeight
@@ -169,7 +171,7 @@ $("labelDialog").querySelector("form").onsubmit = event => {
   event.preventDefault();
   if (!$("labelText").value.trim()) return $("labelText").focus();
   $("labelDialog").close();
-  $("done").disabled = true;
+  updateEditorActions();
 };
 $("cancelLabel").onclick = () => {
   $("labelDialog").close();
@@ -177,10 +179,14 @@ $("cancelLabel").onclick = () => {
 };
 $("labelDialog").oncancel = () => $("arrow").click();
 const modes = ["arrow", "box", "line", "text", "crop"];
+function updateEditorActions() {
+  $("done").disabled = !editor?.bounds || tool === "text";
+  $("copyImage").disabled = $("done").disabled || !!editor?.copying;
+}
 for (const id of modes) {
   $(id).onclick = () => {
     tool = id;
-    $("done").disabled = !editor?.bounds;
+    updateEditorActions();
     if (id === "text") {
       $("labelText").value = "";
       $("labelDialog").showModal();
@@ -210,6 +216,32 @@ $("zoom").onclick = () => {
   resizeDrawing();
 };
 $("closePreview").onclick = () => preview.close();
+$("copyImage").onclick = async () => {
+  if (!editor?.bounds || drag || $("copyImage").disabled) return;
+  const current = editor;
+  current.copying = true;
+  updateEditorActions();
+  $("copyStatus").textContent = "Copying…";
+  try {
+    const {width, height} = drawing;
+    const pixels = context.getImageData(0, 0, width, height);
+    await invoke("copy_image", pixels.data.buffer, {
+      headers: {"x-width":String(width), "x-height":String(height)}
+    });
+    if (editor === current) $("copyStatus").textContent = "Image copied to clipboard.";
+  } catch (error) {
+    if (editor === current) $("copyStatus").textContent = "Couldn’t copy image. " + error;
+  } finally {
+    current.copying = false;
+    if (editor === current) updateEditorActions();
+  }
+};
+preview.onkeydown = event => {
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "c") {
+    event.preventDefault();
+    if (!event.repeat) $("copyImage").click();
+  }
+};
 $("done").onclick = () => {
   const {attachment, marks} = editor;
   const png = marks.length ? drawing.toDataURL("image/png").split(",")[1] : attachment.original;
