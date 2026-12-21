@@ -10,7 +10,8 @@ button {cursor:pointer;font-weight:600;font-size:14px}
 button:hover {border-color:#3061dc}
 button:disabled {opacity:.55;cursor:default}
 nav {display:flex;gap:6px}
-nav button {flex:1;background:transparent;border-color:transparent}
+nav button {flex:1;background:transparent}
+nav button[aria-pressed=true]:not(:hover) {border-color:transparent}
 [aria-pressed=true] {background:#e1ebff;color:#184bc0}
 .details {display:grid;grid-template-columns:2fr 1fr;gap:10px}
 :focus-visible {outline:2px solid #608efb;outline-offset:1px}
