@@ -6,21 +6,97 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   check-jira-ticket:
     name: Require IN Jira Ticket in PR Title
-    # Skip check on Draft PRs so developers can push work-in-progress freely
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
 
     steps:
-      - name: Validate PR Title for IN Jira Issue Key
+      - name: Validate PR Title and Manage Review/Comment
+        uses: actions/github-script@v7
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          if [[ ! "$PR_TITLE" =~ (^|[^A-Z0-9])IN-[0-9]+([^0-9]|$) ]]; then
-            echo "::error::PR title must contain a valid Jira ticket key starting with IN- (e.g., IN-123)."
-            exit 1
-          fi
-          echo "Valid IN Jira ticket key found in PR title: $PR_TITLE"
+        with:
+          script: |
+            const title = process.env.PR_TITLE || '';
+            const hasValidTicket = /(^|[^A-Z0-9])IN-[0-9]+([^0-9]|$)/.test(title);
+            const marker = '<!-- jira-ticket-check-marker -->';
+
+            const { owner, repo } = context.repo;
+            const pull_number = context.issue.number;
+
+            // Find any existing comment from this workflow
+            const { data: comments } = await github.rest.issues.listComments({
+              owner,
+              repo,
+              issue_number: pull_number,
+            });
+            const existingComment = comments.find(c => c.body && c.body.includes(marker));
+
+            // Find any active REQUEST_CHANGES reviews from github-actions[bot]
+            const { data: reviews } = await github.rest.pulls.listReviews({
+              owner,
+              repo,
+              pull_number,
+            });
+            const pendingReviews = reviews.filter(
+              r => r.user.login === 'github-actions[bot]' && r.state === 'CHANGES_REQUESTED'
+            );
+
+            if (!hasValidTicket) {
+              const failBody = `${marker}\n### ❌ Missing Jira Ticket Key\n\nThis pull request title (\`${title}\`) must include a valid **\`IN-\`** Jira ticket key (for example: \`IN-123: Fix login bug\`).\n\n**How to fix:** Click **Edit** next to the PR title at the top of this page and add your \`IN-XXX\` ticket number. This warning will clear automatically.`;
+
+              if (existingComment) {
+                await github.rest.issues.updateComment({
+                  owner,
+                  repo,
+                  comment_id: existingComment.id,
+                  body: failBody,
+                });
+              } else {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  body: failBody,
+                });
+              }
+
+              // Submit a "Changes Requested" review if one isn't already active
+              if (pendingReviews.length === 0) {
+                await github.rest.pulls.createReview({
+                  owner,
+                  repo,
+                  pull_number,
+                  event: 'REQUEST_CHANGES',
+                  body: 'Blocking merge warning: Please include a valid `IN-` Jira ticket key in the pull request title.',
+                });
+              }
+
+              core.setFailed('PR title does not contain a valid IN- Jira ticket key.');
+            } else {
+              // Dismiss any previous "Changes Requested" reviews
+              for (const review of pendingReviews) {
+                await github.rest.pulls.dismissReview({
+                  owner,
+                  repo,
+                  pull_number,
+                  review_id: review.id,
+                  message: 'Valid IN- Jira ticket key added to PR title.',
+                });
+              }
+
+              // Update the bot comment to confirm it passed (no duplicate comment spam)
+              if (existingComment) {
+                const passBody = `${marker}\n### ✅ Jira Ticket Verified\n\nValid \`IN-\` Jira ticket key found in the pull request title. Ready for review!`;
+                await github.rest.issues.updateComment({
+                  owner,
+                  repo,
+                  comment_id: existingComment.id,
+                  body: passBody,
+                });
+              }
+            }
