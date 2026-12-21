@@ -1,0 +1,26 @@
+name: Jira Ticket Check
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  check-jira-ticket:
+    name: Require IN Jira Ticket in PR Title
+    # Skip check on Draft PRs so developers can push work-in-progress freely
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate PR Title for IN Jira Issue Key
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [[ ! "$PR_TITLE" =~ (^|[^A-Z0-9])IN-[0-9]+([^0-9]|$) ]]; then
+            echo "::error::PR title must contain a valid Jira ticket key starting with IN- (e.g., IN-123)."
+            exit 1
+          fi
+          echo "Valid IN Jira ticket key found in PR title: $PR_TITLE"
