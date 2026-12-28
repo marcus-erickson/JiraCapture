@@ -85,17 +85,20 @@ git clone https://github.com/marcus-erickson/JiraCapture.git
 cd JiraCapture
 cargo install tauri-cli --version '^2' --locked
 cargo test --locked
+./scripts/mac/create-identity.sh  # once per checkout for local signing
 cargo tauri build --bundles app
 open target/release/bundle/macos
 ```
 
+The setup script creates or reuses a self-signed **Jira Quick Capture Local** identity in your default user keychain and writes a Git-ignored `tauri.macos.conf.json`. Keep the keychain identity and use `cargo tauri build --bundles app` for subsequent builds. A new checkout can reuse the same key by running the setup script again. Skip this setup if you already use your own signing identity. Without a configured identity, ad-hoc builds can require fresh screen capture approval whenever the binary changes.
+
 3. In Finder, drag **Jira Quick Capture.app** into **Applications** and open it. This local build has no Developer ID signature or notarization. Follow your Mac’s security policy.
-4. [Connect Jira Cloud](#connect-jira-cloud). Click **Capture area** and allow screen recording if prompted. In **System Settings → Privacy & Security → Screen & System Audio Recording** (called **Screen Recording** on older versions), enable the app and quit and reopen it if requested. On Mac, **Capture area** adds the selection as a thumbnail and opens markup automatically. **Done** keeps edits, **Cancel** retains the original, and **Copy image** works independently. Use the description toolbar for emphasis, lists and links. Press **⌘ Shift J** to bring the running app forward. **Record video** uses the system selector for a silent MOV clip of up to 60 seconds. Review it and choose **Attach video**. You can also paste a screenshot or use **Attach file** for images, MOV or MP4 clips. If macOS blocks capture after a local rebuild, re-enable Jira Quick Capture in the screen recording settings. Preserve your draft before quitting.
+4. [Connect Jira Cloud](#connect-jira-cloud). Click **Capture area** and allow screen recording if prompted. In **System Settings → Privacy & Security → Screen & System Audio Recording** (called **Screen Recording** on older versions), enable the app and quit and reopen it if requested. On Mac, **Capture area** adds the selection as a thumbnail and opens markup automatically. **Done** keeps edits, **Cancel** retains the original, and **Copy image** works independently. Use the description toolbar for emphasis, lists and links. Press **⌘ Shift J** to bring the running app forward. **Record video** uses the system selector for a silent MOV clip of up to 60 seconds. Review it and choose **Attach video**. You can also paste a screenshot or use **Attach file** for images, MOV or MP4 clips. When switching signing identities, preserve your draft and quit from the menu bar. If the old approval persists, remove the old entry in screen recording settings and add the installed app from Applications again.
 5. To check setup without filing a real issue, confirm that recent tickets load and that clicking a screenshot thumbnail opens the editor. Quit from the menu bar before replacing the app.
 
 ### Package the universal Mac preview
 
-On a Mac with the tools above, Node.js 20+ and Python 3.9+, run the following from the repository root. The script creates an ad hoc signed, unnotarized DMG and SHA-256 file in `dist/`, then mounts the DMG read-only to verify its contents.
+On a Mac with the tools above, Node.js 20+ and Python 3.9+, run the following from the repository root. The script signs the app with `APPLE_SIGNING_IDENTITY`, the local Tauri signing configuration, or an ad-hoc signature if neither is set. It creates an unnotarized DMG and SHA-256 file in `dist/`, then mounts the DMG read-only to verify its contents.
 
 ```sh
 rustup target add aarch64-apple-darwin x86_64-apple-darwin

@@ -30,7 +30,13 @@ cp LICENSE THIRD_PARTY_NOTICES.md "$stage/Licenses/"
 cp docs/mac.html "$stage/Start Here.html"
 python3 scripts/mac/notices.py
 ditto "$stage/Licenses" "$bundle/Contents/Resources/Licenses"
-codesign --force --sign - "$bundle"
+# Adding licenses changes the seal. Keep the same identity as the Tauri build.
+identity=${APPLE_SIGNING_IDENTITY:-}
+if [[ -z "$identity" && -f tauri.macos.conf.json ]]; then
+  identity=$(plutil -extract bundle.macOS.signingIdentity raw tauri.macos.conf.json)
+  [[ -n "$identity" ]] || exit 1
+fi
+codesign --force --sign "${identity:--}" --preserve-metadata=flags,entitlements "$bundle"
 codesign --verify --strict --all-architectures --verbose "$bundle"
 archs=$(lipo -archs "$bundle/Contents/MacOS/jira-quick-capture")
 [[ "$archs" == "x86_64 arm64" || "$archs" == "arm64 x86_64" ]] || exit 1
